@@ -25,6 +25,7 @@ type CartContextType = {
   increaseQuantity: (id: number) => void;
   decreaseQuantity: (id: number) => void;
   createOrder: (payment: string) => string;
+  setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -124,6 +125,7 @@ export function CartProvider({
         increaseQuantity,
         decreaseQuantity,
         createOrder,
+        setCart,
       }}
     >
       {children}

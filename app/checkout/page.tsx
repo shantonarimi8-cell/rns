@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useCart } from "../cart-context";
 
 export default function Checkout() {
-  const { cart, createOrder } = useCart();
+  const { cart, setCart } = useCart();
 
   const [orderPlaced, setOrderPlaced] = useState(false);
 
@@ -14,14 +14,19 @@ export default function Checkout() {
   const [address, setAddress] = useState("");
 
   const [error, setError] = useState("");
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [orderId, setOrderId] = useState("");
+  const [placedTotal, setPlacedTotal] = useState(0);
 
   const total = cart.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   );
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
+    setNeedsLogin(false);
+
     if (!name.trim()) {
       setError("Please enter your full name.");
       return;
@@ -37,28 +42,58 @@ export default function Checkout() {
       return;
     }
 
-    const newOrderId = createOrder("Cash on Delivery");
-
-    setOrderId(newOrderId);
     setError("");
-    setOrderPlaced(true);
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: name,
+          customerPhone: phone,
+          address,
+          paymentMethod: "Cash on Delivery",
+          items: cart.map((item) => ({
+            productId: item.id,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        setNeedsLogin(true);
+        setError("Please login to place your order.");
+        return;
+      }
+
+      if (!response.ok) {
+        setError(data.error || "Failed to place order.");
+        return;
+      }
+
+      setPlacedTotal(data.total);
+      setOrderId(`RNS-${data.id}`);
+      setCart([]);
+      setOrderPlaced(true);
+    } catch (err) {
+      console.error(err);
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (cart.length === 0 && !orderPlaced) {
     return (
       <main className="min-h-screen p-8">
-        <h1 className="text-4xl font-bold mb-4">
-          Checkout
-        </h1>
+        <h1 className="mb-4 text-4xl font-bold text-black">Checkout</h1>
 
-        <p className="text-gray-600">
-          Your cart is empty.
-        </p>
+        <p className="text-gray-600">Your cart is empty.</p>
 
-        <Link
-          href="/products"
-          className="inline-block mt-4 underline"
-        >
+        <Link href="/products" className="mt-4 inline-block text-black underline">
           Continue Shopping
         </Link>
       </main>
@@ -67,35 +102,29 @@ export default function Checkout() {
 
   if (orderPlaced) {
     return (
-      <main className="min-h-screen flex items-center justify-center p-8">
-        <div className="max-w-md w-full border rounded-xl p-8 text-center">
-          <div className="text-5xl mb-4">🎉</div>
+      <main className="flex min-h-screen items-center justify-center p-8">
+        <div className="w-full max-w-md rounded-xl border p-8 text-center">
+          <div className="mb-4 text-5xl">🎉</div>
 
-          <h1 className="text-3xl font-bold">
+          <h1 className="text-3xl font-bold text-black">
             Order Placed Successfully!
           </h1>
 
-          <p className="text-gray-600 mt-4">
-            Thank you for shopping with RNS.
-          </p>
+          <p className="mt-4 text-gray-600">Thank you for shopping with RNS.</p>
 
-          <div className="mt-6 border rounded-lg p-4">
-            <p className="text-sm text-gray-500">
-              Order ID
-            </p>
+          <div className="mt-6 rounded-lg border p-4">
+            <p className="text-sm text-gray-500">Order ID</p>
 
-            <p className="text-lg font-bold mt-1">
-              {orderId}
-            </p>
+            <p className="mt-1 text-lg font-bold text-black">{orderId}</p>
           </div>
 
-          <p className="mt-4 font-semibold">
-            Order Total: ৳{total}
+          <p className="mt-4 font-semibold text-black">
+            Order Total: ৳{placedTotal}
           </p>
 
           <Link
             href="/orders"
-            className="inline-block mt-6 bg-black text-white px-6 py-3 rounded-lg"
+            className="mt-6 inline-block rounded-lg bg-black px-6 py-3 text-white"
           >
             View My Orders
           </Link>
@@ -105,20 +134,18 @@ export default function Checkout() {
   }
 
   return (
-    <main className="min-h-screen p-8">
-      <h1 className="text-4xl font-bold mb-8">
-        Checkout
-      </h1>
+    <main className="mx-auto max-w-6xl p-4 md:p-8">
+      <h1 className="mb-8 text-4xl font-bold text-black">Checkout</h1>
 
       <div className="max-w-2xl">
-        <div className="border rounded-xl p-6">
-          <h2 className="text-2xl font-semibold mb-6">
+        <div className="rounded-xl border p-6">
+          <h2 className="mb-6 text-2xl font-semibold text-black">
             Customer Information
           </h2>
 
           <div className="space-y-4">
             <div>
-              <label className="block mb-2 font-medium">
+              <label className="mb-2 block font-medium text-black">
                 Full Name
               </label>
 
@@ -127,12 +154,12 @@ export default function Checkout() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter your full name"
-                className="w-full border rounded-lg px-4 py-3"
+                className="w-full rounded-lg border px-4 py-3 text-black"
               />
             </div>
 
             <div>
-              <label className="block mb-2 font-medium">
+              <label className="mb-2 block font-medium text-black">
                 Phone Number
               </label>
 
@@ -141,12 +168,12 @@ export default function Checkout() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="Enter your phone number"
-                className="w-full border rounded-lg px-4 py-3"
+                className="w-full rounded-lg border px-4 py-3 text-black"
               />
             </div>
 
             <div>
-              <label className="block mb-2 font-medium">
+              <label className="mb-2 block font-medium text-black">
                 Delivery Address
               </label>
 
@@ -155,29 +182,22 @@ export default function Checkout() {
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Enter your delivery address"
                 rows={4}
-                className="w-full border rounded-lg px-4 py-3"
+                className="w-full rounded-lg border px-4 py-3 text-black"
               />
             </div>
           </div>
         </div>
 
-        <div className="border rounded-xl p-6 mt-6">
-          <h2 className="text-2xl font-semibold mb-4">
+        <div className="mt-6 rounded-xl border p-6">
+          <h2 className="mb-4 text-2xl font-semibold text-black">
             Payment Method
           </h2>
 
-          <label className="flex items-center gap-3 border rounded-lg p-4 cursor-pointer">
-            <input
-              type="radio"
-              name="payment"
-              value="cod"
-              defaultChecked
-            />
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4">
+            <input type="radio" name="payment" value="cod" defaultChecked />
 
             <div>
-              <p className="font-semibold">
-                Cash on Delivery
-              </p>
+              <p className="font-semibold text-black">Cash on Delivery</p>
 
               <p className="text-sm text-gray-600">
                 Pay when your order is delivered.
@@ -186,48 +206,45 @@ export default function Checkout() {
           </label>
         </div>
 
-        <div className="border rounded-xl p-6 mt-6">
-          <h2 className="text-2xl font-semibold mb-4">
+        <div className="mt-6 rounded-xl border p-6">
+          <h2 className="mb-4 text-2xl font-semibold text-black">
             Order Summary
           </h2>
 
           {cart.map((item) => (
-            <div
-              key={item.id}
-              className="flex justify-between py-2"
-            >
+            <div key={item.id} className="flex justify-between py-2 text-black">
               <span>
                 {item.name} × {item.quantity}
               </span>
 
-              <span>
-                ৳{item.price * item.quantity}
-              </span>
+              <span>৳{item.price * item.quantity}</span>
             </div>
           ))}
 
-          <div className="border-t mt-4 pt-4 flex justify-between">
-            <span className="text-xl font-semibold">
-              Total
-            </span>
+          <div className="mt-4 flex justify-between border-t pt-4">
+            <span className="text-xl font-semibold text-black">Total</span>
 
-            <span className="text-xl font-bold">
-              ৳{total}
-            </span>
+            <span className="text-xl font-bold text-black">৳{total}</span>
           </div>
         </div>
 
         {error && (
-          <p className="mt-4 text-red-600 font-medium">
-            {error}
+          <p className="mt-4 font-medium text-red-600">
+            {error}{" "}
+            {needsLogin && (
+              <Link href="/login" className="font-semibold underline">
+                Go to Login
+              </Link>
+            )}
           </p>
         )}
 
         <button
           onClick={handlePlaceOrder}
-          className="mt-6 w-full bg-black text-white py-3 rounded-lg hover:bg-gray-800"
+          disabled={loading}
+          className="mt-6 w-full rounded-lg bg-black py-3 text-white hover:bg-gray-800 disabled:bg-gray-400"
         >
-          Place Order
+          {loading ? "Placing order..." : "Place Order"}
         </button>
       </div>
     </main>

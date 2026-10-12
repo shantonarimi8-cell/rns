@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCart } from "../cart-context";
 
 const categories = [
@@ -15,12 +15,33 @@ const categories = [
   { name: "Bags", href: "/products?category=bags" },
 ];
 
+type SessionUser = {
+  id: number;
+  name: string;
+  email: string;
+};
+
 export default function Navbar() {
   const { cart } = useCart();
   const router = useRouter();
   const [search, setSearch] = useState("");
+  const [user, setUser] = useState<SessionUser | null>(null);
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  useEffect(() => {
+    async function loadUser() {
+      try {
+        const response = await fetch("/api/auth/me");
+        const data = await response.json();
+        setUser(data.user);
+      } catch (error) {
+        console.error("Failed to load user:", error);
+      }
+    }
+
+    loadUser();
+  }, []);
 
   const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -33,6 +54,13 @@ export default function Navbar() {
     }
 
     router.push(`/products?search=${encodeURIComponent(text)}`);
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    router.push("/");
+    router.refresh();
   };
 
   return (
@@ -63,6 +91,29 @@ export default function Navbar() {
         </form>
 
         <div className="flex items-center gap-4">
+          {user ? (
+            <>
+              <span className="text-sm font-medium text-black">
+                Hi, {user.name}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="text-sm text-black underline"
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="text-sm text-black">
+                Login
+              </Link>
+              <Link href="/register" className="text-sm text-black">
+                Register
+              </Link>
+            </>
+          )}
           <Link href="/orders" className="text-sm text-black">
             Orders
           </Link>

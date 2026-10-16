@@ -8,6 +8,55 @@ type OrderItemInput = {
   quantity: number;
 };
 
+export async function GET() {
+  try {
+    const cookieStore = await cookies();
+    const userId = verifySessionToken(
+      cookieStore.get(SESSION_COOKIE)?.value
+    );
+
+    if (!userId) {
+      return NextResponse.json(
+        { error: "Please login to see your orders" },
+        { status: 401 }
+      );
+    }
+
+    const allOrders = await db.orm.public.Order.all();
+    const allItems = await db.orm.public.OrderItem.all();
+    const allProducts = await db.orm.public.Product.all();
+
+    const myOrders = allOrders
+      .filter((order) => order.userId === userId)
+      .sort((a, b) => b.id - a.id)
+      .map((order) => ({
+        id: order.id,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        total: Number(order.total),
+        items: allItems
+          .filter((item) => item.orderId === order.id)
+          .map((item) => ({
+            id: item.id,
+            name:
+              allProducts.find((p) => p.id === item.productId)?.name ??
+              "Unknown product",
+            quantity: item.quantity,
+            price: Number(item.price),
+          })),
+      }));
+
+    return NextResponse.json(myOrders);
+  } catch (error) {
+    console.error("Failed to load orders:", error);
+
+    return NextResponse.json(
+      { error: "Failed to load orders" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const cookieStore = await cookies();

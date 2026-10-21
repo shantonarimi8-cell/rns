@@ -66,6 +66,16 @@ export default function ProductDetails() {
 
           setRelatedProducts([...sameCategory, ...rest].slice(0, 3));
         }
+
+        // Check whether this product is already in the user's wishlist.
+        const wishlistResponse = await fetch("/api/wishlist");
+
+        if (wishlistResponse.ok) {
+          const wishlist: { id: number }[] = await wishlistResponse.json();
+          setIsWishlisted(wishlist.some((item) => item.id === data.id));
+        } else {
+          setIsWishlisted(false);
+        }
       } catch (error) {
         console.error(error);
         setError("Unable to load this product.");
@@ -121,6 +131,30 @@ export default function ProductDetails() {
     router.push("/checkout");
   };
 
+  const handleWishlist = async () => {
+    if (!product) return;
+
+    try {
+      const response = await fetch("/api/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId: product.id }),
+      });
+
+      if (response.status === 401) {
+        router.push("/login");
+        return;
+      }
+
+      if (response.ok) {
+        const data = await response.json();
+        setIsWishlisted(data.wishlisted);
+      }
+    } catch (error) {
+      console.error("Failed to update wishlist:", error);
+    }
+  };
+
   if (loading) {
     return (
       <main className="min-h-screen p-6 md:p-10">
@@ -173,7 +207,7 @@ export default function ProductDetails() {
               )}
 
               <button
-                onClick={() => setIsWishlisted((current) => !current)}
+                onClick={handleWishlist}
                 className="absolute top-4 right-4 w-11 h-11 bg-white rounded-full shadow-md flex items-center justify-center text-2xl text-black"
                 aria-label="Add to wishlist"
               >
@@ -250,7 +284,7 @@ export default function ProductDetails() {
 
             {/* Wishlist */}
             <button
-              onClick={() => setIsWishlisted((current) => !current)}
+              onClick={handleWishlist}
               className="mt-4 w-full border border-gray-300 py-3 rounded-lg font-medium text-black"
             >
               {isWishlisted ? "♥ Added to Wishlist" : "♡ Add to Wishlist"}

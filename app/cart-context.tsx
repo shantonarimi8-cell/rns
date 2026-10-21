@@ -1,79 +1,92 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
-type CartItem = {
+export type CartItem = {
   id: number;
   name: string;
   price: number;
   quantity: number;
 };
 
-type Order = {
-  id: string;
-  items: CartItem[];
-  total: number;
-  payment: string;
-  status: string;
-};
-
 type CartContextType = {
   cart: CartItem[];
-  orders: Order[];
   addToCart: (product: CartItem) => void;
   removeFromCart: (id: number) => void;
   increaseQuantity: (id: number) => void;
   decreaseQuantity: (id: number) => void;
-  createOrder: (payment: string) => string;
   setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
 };
 
+const CART_STORAGE_KEY = "rns_cart";
+
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-export function CartProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  // Restore the saved cart once when the app starts.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CART_STORAGE_KEY);
+
+      if (saved) {
+        const parsed = JSON.parse(saved);
+
+        if (Array.isArray(parsed)) {
+          setCart(parsed);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to restore cart:", error);
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  // Save the cart whenever it changes (only after the first load).
+  useEffect(() => {
+    if (!loaded) return;
+
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch (error) {
+      console.error("Failed to save cart:", error);
+    }
+  }, [cart, loaded]);
 
   const addToCart = (product: CartItem) => {
-    setCart((currentCart) => {
-      const existingProduct = currentCart.find(
-        (item) => item.id === product.id
-      );
+    const amount = product.quantity > 0 ? product.quantity : 1;
 
-      if (existingProduct) {
+    setCart((currentCart) => {
+      const existing = currentCart.find((item) => item.id === product.id);
+
+      if (existing) {
         return currentCart.map((item) =>
           item.id === product.id
-            ? {
-                ...item,
-                quantity: item.quantity + 1,
-              }
+            ? { ...item, quantity: item.quantity + amount }
             : item
         );
       }
 
-      return [...currentCart, product];
+      return [...currentCart, { ...product, quantity: amount }];
     });
   };
 
   const removeFromCart = (id: number) => {
-    setCart((currentCart) =>
-      currentCart.filter((item) => item.id !== id)
-    );
+    setCart((currentCart) => currentCart.filter((item) => item.id !== id));
   };
 
   const increaseQuantity = (id: number) => {
     setCart((currentCart) =>
       currentCart.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              quantity: item.quantity + 1,
-            }
-          : item
+        item.id === id ? { ...item, quantity: item.quantity + 1 } : item
       )
     );
   };
@@ -82,49 +95,20 @@ export function CartProvider({
     setCart((currentCart) =>
       currentCart.map((item) =>
         item.id === id && item.quantity > 1
-          ? {
-              ...item,
-              quantity: item.quantity - 1,
-            }
+          ? { ...item, quantity: item.quantity - 1 }
           : item
       )
     );
-  };
-
-  const createOrder = (payment: string) => {
-    const total = cart.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
-    );
-
-    const newOrder: Order = {
-      id: `RNS-${Date.now()}`,
-      items: [...cart],
-      total: total,
-      payment: payment,
-      status: "Processing",
-    };
-
-    setOrders((currentOrders) => [
-      ...currentOrders,
-      newOrder,
-    ]);
-
-    setCart([]);
-
-    return newOrder.id;
   };
 
   return (
     <CartContext.Provider
       value={{
         cart,
-        orders,
         addToCart,
         removeFromCart,
         increaseQuantity,
         decreaseQuantity,
-        createOrder,
         setCart,
       }}
     >
@@ -137,9 +121,7 @@ export function useCart() {
   const context = useContext(CartContext);
 
   if (!context) {
-    throw new Error(
-      "useCart must be used inside CartProvider"
-    );
+    throw new Error("useCart must be used inside CartProvider");
   }
 
   return context;

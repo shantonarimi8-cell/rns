@@ -26,6 +26,7 @@ export default function Navbar() {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -35,6 +36,13 @@ export default function Navbar() {
         const response = await fetch("/api/auth/me");
         const data = await response.json();
         setUser(data.user);
+
+        if (data.user) {
+          const adminResponse = await fetch("/api/admin/me");
+          setIsAdmin(adminResponse.ok);
+        } else {
+          setIsAdmin(false);
+        }
       } catch (error) {
         console.error("Failed to load user:", error);
       }
@@ -59,6 +67,7 @@ export default function Navbar() {
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
+    setIsAdmin(false);
     router.push("/");
     router.refresh();
   };
@@ -96,6 +105,11 @@ export default function Navbar() {
               <span className="text-sm font-medium text-black">
                 Hi, {user.name}
               </span>
+              {isAdmin && (
+                <Link href="/admin" className="text-sm font-semibold text-black">
+                  Admin
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}

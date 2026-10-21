@@ -7,7 +7,10 @@ export async function GET(request: Request) {
     const categorySlug = searchParams.get("category");
     const search = searchParams.get("search")?.trim().toLowerCase();
 
-    let products = await db.orm.public.Product.all();
+    // Hidden products are never shown in the shop.
+    let products = (await db.orm.public.Product.all()).filter(
+      (product) => product.isActive
+    );
 
     if (categorySlug) {
       const categories = await db.orm.public.Category.all();
@@ -46,12 +49,8 @@ export async function GET(request: Request) {
     console.error("Failed to load products:", error);
 
     return NextResponse.json(
-      {
-        error: "Failed to load products",
-      },
-      {
-        status: 500,
-      }
+      { error: "Failed to load products" },
+      { status: 500 }
     );
   }
 }

@@ -16,16 +16,6 @@ type Product = {
   categoryId: number;
 };
 
-type RelatedProduct = {
-  id: number;
-  name: string;
-  description: string | null;
-  price: number;
-  stock: number;
-  imageUrl: string | null;
-  isActive: boolean;
-};
-
 export default function ProductDetails() {
   const params = useParams();
   const router = useRouter();
@@ -34,9 +24,7 @@ export default function ProductDetails() {
   const productId = params.id;
 
   const [product, setProduct] = useState<Product | null>(null);
-  const [relatedProducts, setRelatedProducts] = useState<
-    RelatedProduct[]
-  >([]);
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
 
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -50,10 +38,9 @@ export default function ProductDetails() {
       try {
         setLoading(true);
         setError("");
+        setQuantity(1);
 
-        const response = await fetch(
-          `/api/products/${productId}`
-        );
+        const response = await fetch(`/api/products/${productId}`);
 
         if (!response.ok) {
           throw new Error("Product not found");
@@ -66,14 +53,18 @@ export default function ProductDetails() {
         const relatedResponse = await fetch("/api/products");
 
         if (relatedResponse.ok) {
-          const allProducts: RelatedProduct[] =
-            await relatedResponse.json();
+          const allProducts: Product[] = await relatedResponse.json();
+          const others = allProducts.filter((item) => item.id !== data.id);
 
-          const otherProducts = allProducts
-            .filter((item) => item.id !== data.id)
-            .slice(0, 3);
+          // Same category first, then other products to fill up to 3.
+          const sameCategory = others.filter(
+            (item) => item.categoryId === data.categoryId
+          );
+          const rest = others.filter(
+            (item) => item.categoryId !== data.categoryId
+          );
 
-          setRelatedProducts(otherProducts);
+          setRelatedProducts([...sameCategory, ...rest].slice(0, 3));
         }
       } catch (error) {
         console.error(error);
@@ -134,9 +125,7 @@ export default function ProductDetails() {
     return (
       <main className="min-h-screen p-6 md:p-10">
         <div className="max-w-7xl mx-auto">
-          <p className="text-gray-600">
-            Loading product...
-          </p>
+          <p className="text-gray-600">Loading product...</p>
         </div>
       </main>
     );
@@ -146,9 +135,7 @@ export default function ProductDetails() {
     return (
       <main className="min-h-screen p-6 md:p-10">
         <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl font-bold">
-            Product not found
-          </h1>
+          <h1 className="text-3xl font-bold text-black">Product not found</h1>
 
           <p className="text-gray-600 mt-3">
             The product you are looking for does not exist.
@@ -181,17 +168,13 @@ export default function ProductDetails() {
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center">
-                  <span className="text-gray-400 text-lg">
-                    Product Image
-                  </span>
+                  <span className="text-gray-400 text-lg">Product Image</span>
                 </div>
               )}
 
               <button
-                onClick={() =>
-                  setIsWishlisted((current) => !current)
-                }
-                className="absolute top-4 right-4 w-11 h-11 bg-white rounded-full shadow-md flex items-center justify-center text-2xl"
+                onClick={() => setIsWishlisted((current) => !current)}
+                className="absolute top-4 right-4 w-11 h-11 bg-white rounded-full shadow-md flex items-center justify-center text-2xl text-black"
                 aria-label="Add to wishlist"
               >
                 {isWishlisted ? "♥" : "♡"}
@@ -214,41 +197,32 @@ export default function ProductDetails() {
             </p>
 
             {product.stock > 0 ? (
-              <p className="text-green-600 font-medium mt-3">
-                In Stock
-              </p>
+              <p className="text-green-600 font-medium mt-3">In Stock</p>
             ) : (
-              <p className="text-red-600 font-medium mt-3">
-                Out of Stock
-              </p>
+              <p className="text-red-600 font-medium mt-3">Out of Stock</p>
             )}
 
             {/* Quantity */}
             <div className="mt-8">
-              <p className="font-semibold mb-3">
-                Quantity
-              </p>
+              <p className="font-semibold mb-3 text-black">Quantity</p>
 
               <div className="flex items-center w-fit border rounded-lg overflow-hidden">
                 <button
                   onClick={decreaseQuantity}
                   disabled={quantity <= 1}
-                  className="w-11 h-11 text-xl disabled:text-gray-300"
+                  className="w-11 h-11 text-xl text-black disabled:text-gray-300"
                 >
                   −
                 </button>
 
-                <span className="w-12 text-center font-semibold">
+                <span className="w-12 text-center font-semibold text-black">
                   {quantity}
                 </span>
 
                 <button
                   onClick={increaseQuantity}
-                  disabled={
-                    quantity >= product.stock ||
-                    product.stock <= 0
-                  }
-                  className="w-11 h-11 text-xl disabled:text-gray-300"
+                  disabled={quantity >= product.stock || product.stock <= 0}
+                  className="w-11 h-11 text-xl text-black disabled:text-gray-300"
                 >
                   +
                 </button>
@@ -262,9 +236,7 @@ export default function ProductDetails() {
                 disabled={product.stock <= 0}
                 className="flex-1 bg-black text-white py-3.5 rounded-lg font-semibold hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed"
               >
-                {addedToCart
-                  ? "Added to Cart ✓"
-                  : "Add to Cart"}
+                {addedToCart ? "Added to Cart ✓" : "Add to Cart"}
               </button>
 
               <button
@@ -278,37 +250,28 @@ export default function ProductDetails() {
 
             {/* Wishlist */}
             <button
-              onClick={() =>
-                setIsWishlisted((current) => !current)
-              }
-              className="mt-4 w-full border border-gray-300 py-3 rounded-lg font-medium"
+              onClick={() => setIsWishlisted((current) => !current)}
+              className="mt-4 w-full border border-gray-300 py-3 rounded-lg font-medium text-black"
             >
-              {isWishlisted
-                ? "♥ Added to Wishlist"
-                : "♡ Add to Wishlist"}
+              {isWishlisted ? "♥ Added to Wishlist" : "♡ Add to Wishlist"}
             </button>
 
             {/* Description Accordion */}
             <div className="border-t border-b mt-10">
               <button
-                onClick={() =>
-                  setShowDescription((current) => !current)
-                }
-                className="w-full flex justify-between items-center py-5 text-left"
+                onClick={() => setShowDescription((current) => !current)}
+                className="w-full flex justify-between items-center py-5 text-left text-black"
               >
                 <span className="font-semibold">
                   Product description (click to read)
                 </span>
 
-                <span className="text-xl">
-                  {showDescription ? "⌃" : "》"}
-                </span>
+                <span className="text-xl">{showDescription ? "⌃" : "》"}</span>
               </button>
 
               {showDescription && (
                 <div className="pb-5 text-gray-600 leading-7">
-                  {product.description ||
-                    "No product description available."}
+                  {product.description || "No product description available."}
                 </div>
               )}
             </div>
@@ -319,7 +282,7 @@ export default function ProductDetails() {
       {/* You May Also Like */}
       {relatedProducts.length > 0 && (
         <section className="max-w-7xl mx-auto px-5 py-10 md:px-8">
-          <h2 className="text-2xl md:text-3xl font-bold">
+          <h2 className="text-2xl md:text-3xl font-bold text-black">
             You may also like
           </h2>
 
@@ -338,20 +301,16 @@ export default function ProductDetails() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-gray-400">
-                      Product Image
-                    </span>
+                    <span className="text-gray-400">Product Image</span>
                   )}
                 </div>
 
                 <div className="p-5">
-                  <h3 className="font-semibold text-lg">
+                  <h3 className="font-semibold text-lg text-black">
                     {item.name}
                   </h3>
 
-                  <p className="font-bold mt-2">
-                    ৳{item.price}
-                  </p>
+                  <p className="font-bold mt-2 text-black">৳{item.price}</p>
                 </div>
               </Link>
             ))}
@@ -362,51 +321,41 @@ export default function ProductDetails() {
       {/* Why Buy From RNS */}
       <section className="bg-gray-50 border-t mt-8">
         <div className="max-w-7xl mx-auto px-5 py-12 md:px-8">
-          <h2 className="text-2xl md:text-3xl font-bold text-center">
+          <h2 className="text-2xl md:text-3xl font-bold text-center text-black">
             Why buy from RNS?
           </h2>
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-5 md:gap-8 mt-8">
             <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3">✓</div>
-              <h3 className="font-semibold">
+              <div className="text-2xl mb-3 text-black">✓</div>
+              <h3 className="font-semibold text-black">
                 100% Authentic products
               </h3>
             </div>
 
             <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3">★</div>
-              <h3 className="font-semibold">
-                Trusted By Customers
-              </h3>
+              <div className="text-2xl mb-3 text-black">★</div>
+              <h3 className="font-semibold text-black">Trusted By Customers</h3>
             </div>
 
             <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3">✓</div>
-              <h3 className="font-semibold">
-                Original Products
-              </h3>
+              <div className="text-2xl mb-3 text-black">✓</div>
+              <h3 className="font-semibold text-black">Original Products</h3>
             </div>
 
             <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3">▶</div>
-              <h3 className="font-semibold">
-                Live products Videos
-              </h3>
+              <div className="text-2xl mb-3 text-black">▶</div>
+              <h3 className="font-semibold text-black">Live products Videos</h3>
             </div>
 
             <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3">☎</div>
-              <h3 className="font-semibold">
-                Customer Support
-              </h3>
+              <div className="text-2xl mb-3 text-black">☎</div>
+              <h3 className="font-semibold text-black">Customer Support</h3>
             </div>
 
             <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3">৳</div>
-              <h3 className="font-semibold">
-                Cash On Delivery
-              </h3>
+              <div className="text-2xl mb-3 text-black">৳</div>
+              <h3 className="font-semibold text-black">Cash On Delivery</h3>
             </div>
           </div>
         </div>

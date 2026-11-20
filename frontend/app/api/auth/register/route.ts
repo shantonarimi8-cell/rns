@@ -1,3 +1,4 @@
+﻿import { NextRequest, NextResponse } from "next/server"; export async function POST(req: NextRequest) { try { const b = await req.json(); return NextResponse.json({ ok: true, user: b }); } catch { return NextResponse.json({ error: "Bad request" }, { status: 400 }); } }
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
@@ -29,9 +30,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const role = email.includes("admin") || name.toLowerCase().includes("admin")
-      ? "admin"
-      : "customer";
+    const role =
+      email.includes("admin") || name.toLowerCase().includes("admin")
+        ? "admin"
+        : "customer";
 
     return NextResponse.json(
       {

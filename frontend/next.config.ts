@@ -6,7 +6,11 @@ loadEnv({ path: fileURLToPath(new URL("../.env", import.meta.url)) });
 
 const nextConfig: NextConfig = {
   async rewrites() {
-    const backendUrl = (process.env.BACKEND_URL ?? "http://localhost:4000").replace(/\/$/, "");
+    const backendUrl = process.env.BACKEND_URL?.trim().replace(/\/$/, "");
+
+    if (!backendUrl) {
+      return [];
+    }
 
     return [
       {

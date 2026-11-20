@@ -4,6 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+function deriveNameFromEmail(email: string): string {
+  const localPart = email.split("@")[0] || "Account";
+  const cleaned = localPart.replace(/[0-9._-]+/g, " ").trim();
+  if (!cleaned) return "Account";
+  return cleaned
+    .split(/\s+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export default function LoginPage() {
   const router = useRouter();
 
@@ -19,10 +29,11 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      const cleanEmail = email.trim().toLowerCase();
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: cleanEmail, password }),
       });
 
       const data = await response.json();
@@ -30,6 +41,25 @@ export default function LoginPage() {
       if (!response.ok) {
         setError(data.error || "Login failed. Please try again.");
         return;
+      }
+
+      const savedName =
+        typeof window !== "undefined"
+          ? localStorage.getItem(`rns_user_name_${cleanEmail}`)
+          : null;
+
+      const userData = {
+        name:
+          data?.user?.name ||
+          savedName ||
+          deriveNameFromEmail(cleanEmail),
+        email: data?.user?.email || cleanEmail,
+        role: data?.user?.role || (cleanEmail.includes("admin") ? "admin" : "customer"),
+      };
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("rns_user", JSON.stringify(userData));
+        window.dispatchEvent(new Event("rns-auth-change"));
       }
 
       router.push("/");

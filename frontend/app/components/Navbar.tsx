@@ -19,6 +19,7 @@ type SessionUser = {
   id: number;
   name: string;
   email: string;
+  role?: string;
 };
 
 export default function Navbar() {
@@ -35,13 +36,22 @@ export default function Navbar() {
     try {
       const response = await fetch("/api/auth/me", { cache: "no-store" });
       const data = await response.json();
-      setUser(data.user ?? null);
+      const sessionUser: SessionUser | null = data.user ?? null;
+      setUser(sessionUser);
 
-      if (data.user) {
-        const adminResponse = await fetch("/api/admin/me", {
-          cache: "no-store",
-        });
-        setIsAdmin(adminResponse.ok);
+      if (sessionUser) {
+        if (sessionUser.role === "admin") {
+          setIsAdmin(true);
+          return;
+        }
+        try {
+          const adminResponse = await fetch("/api/admin/me", {
+            cache: "no-store",
+          });
+          setIsAdmin(adminResponse.ok);
+        } catch {
+          setIsAdmin(false);
+        }
       } else {
         setIsAdmin(false);
       }
@@ -115,7 +125,7 @@ export default function Navbar() {
         <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap sm:gap-4">
           {user ? (
             <>
-              <span className="hidden text-sm font-medium text-black lg:inline">
+              <span className="max-w-[120px] truncate text-xs font-medium text-black sm:max-w-[160px] sm:text-sm">
                 Hi, {user.name}
               </span>
               {isAdmin && (

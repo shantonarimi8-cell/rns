@@ -34,19 +34,18 @@ export async function POST(request: NextRequest) {
         ? "admin"
         : "customer";
 
-    return NextResponse.json(
-      {
-        ok: true,
-        message: "Account created successfully.",
-        user: {
-          name,
-          email,
-          phone: phone || null,
-          role,
-        },
-      },
+    const user = { id: 1, name, email, phone: phone || null, role };
+    const response = NextResponse.json(
+      { ok: true, message: "Account created successfully.", user },
       { status: 201 }
     );
+    response.cookies.set("rns_session", encodeURIComponent(JSON.stringify(user)), {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return response;
   } catch {
     return NextResponse.json(
       { error: "Invalid registration request." },

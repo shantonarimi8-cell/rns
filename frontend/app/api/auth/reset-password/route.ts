@@ -1,5 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server"; export async function POST(req: NextRequest) { try { const b = await req.json(); return NextResponse.json({ ok: true, user: b }); } catch { return NextResponse.json({ error: "Bad request" }, { status: 400 }); } }
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
   try {

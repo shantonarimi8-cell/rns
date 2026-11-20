@@ -4,18 +4,20 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const email = String(body?.email || "").trim().toLowerCase();
-    const code = String(body?.code || "").trim();
+    const role = body?.role === "admin" ? "admin" : "customer";
     const password = String(body?.password || "");
 
-    if (!email || !code || password.length < 6) {
+    if (!email || password.length < 6) {
       return NextResponse.json(
-        { error: "Email, reset code, and a password (min 6 chars) are required." },
+        { error: "Account email/ID and a password (min 6 chars) are required." },
         { status: 400 }
       );
     }
 
     return NextResponse.json({
       ok: true,
+      role,
+      email,
       message: "Password updated successfully.",
     });
   } catch {

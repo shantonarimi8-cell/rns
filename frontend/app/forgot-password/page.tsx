@@ -4,51 +4,24 @@ import { useState } from "react";
 import Link from "next/link";
 
 export default function ForgotPasswordPage() {
-  const [step, setStep] = useState<"email" | "reset" | "done">("email");
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
+  const [accountType, setAccountType] = useState<"customer" | "admin">("customer");
+  const [identifier, setIdentifier] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSendCode(e: React.FormEvent) {
+  async function handleDirectReset(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setMessage("");
-    setLoading(true);
 
-    try {
-      const res = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data?.error || "Could not send reset code.");
-        return;
-      }
-
-      setMessage(
-        data?.devCode
-          ? `Reset code sent! (Demo Code: ${data.devCode})`
-          : "A password reset code has been sent to your email."
-      );
-      setStep("reset");
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setLoading(false);
+    const cleanId = identifier.trim();
+    if (!cleanId) {
+      setError("Please enter your email or account ID.");
+      return;
     }
-  }
-
-  async function handleResetPassword(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setMessage("");
 
     if (newPassword.length < 6) {
       setError("Password must be at least 6 characters.");
@@ -67,20 +40,36 @@ export default function ForgotPasswordPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: email.trim(),
-          code: code.trim(),
+          email: cleanId,
+          role: accountType,
           password: newPassword,
+          directReset: true,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error || "Failed to reset password.");
+        setError(data?.error || "Could not reset password.");
         return;
       }
 
-      setMessage("Password reset successful! You can now log in.");
-      setStep("done");
+      // Local fallback so login works immediately even across serverless cold starts
+      if (typeof window !== "undefined") {
+        localStorage.setItem(
+          `rns_reset_pwd_${cleanId.toLowerCase()}`,
+          newPassword
+        );
+        localStorage.setItem(
+          `rns_reset_role_${cleanId.toLowerCase()}`,
+          accountType
+        );
+      }
+
+      setMessage(
+        `Password updated for ${cleanId} (${accountType}). You can now sign in with your new password.`
+      );
+      setNewPassword("");
+      setConfirmPassword("");
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -89,131 +78,125 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[75vh] max-w-md items-center px-4 py-12">
-      <div className="w-full rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-widest text-neutral-500">
-          RNS Account
+    <main className="min-h-[85vh] bg-[#F7F4EC] px-4 py-12 sm:py-16">
+      <div className="mx-auto w-full max-w-md rounded-3xl border border-[#E9E4D8] bg-white p-6 shadow-lg shadow-[#71896C]/10 sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#A18450]">
+          RNS Account Recovery
         </p>
-        <h1 className="mt-1 text-2xl font-bold text-neutral-900">
+        <h1 className="mt-2 font-serif text-3xl text-[#343A32]">
           Reset Password
         </h1>
-        <p className="mt-1 text-sm text-neutral-600">
-          {step === "email" &&
-            "Enter your registered email address to receive a reset code."}
-          {step === "reset" &&
-            `Enter the code sent to ${email} and set a new password.`}
-          {step === "done" && "Your password has been updated."}
+        <p className="mt-2 text-sm text-[#888C82]">
+          No email verification required. Enter your account details and set a new
+          password directly.
         </p>
 
         {message && (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800">
             {message}
           </div>
         )}
 
         {error && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-700">
             {error}
           </div>
         )}
 
-        {step === "email" && (
-          <form onSubmit={handleSendCode} className="mt-5 space-y-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-700">
-                Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="mt-1.5 w-full rounded-lg border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-neutral-900"
-              />
+        <form onSubmit={handleDirectReset} className="mt-5 space-y-4">
+          <div>
+            <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#454B42]">
+              Account Type
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAccountType("customer")}
+                className={`rounded-xl border py-2.5 text-xs font-semibold transition ${
+                  accountType === "customer"
+                    ? "border-[#91A68C] bg-[#91A68C] text-white"
+                    : "border-[#E5E0D5] bg-[#FCFBF8] text-[#454B42]"
+                }`}
+              >
+                Customer
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountType("admin")}
+                className={`rounded-xl border py-2.5 text-xs font-semibold transition ${
+                  accountType === "admin"
+                    ? "border-[#91A68C] bg-[#91A68C] text-white"
+                    : "border-[#E5E0D5] bg-[#FCFBF8] text-[#454B42]"
+                }`}
+              >
+                Admin
+              </button>
             </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-50"
-            >
-              {loading ? "Sending..." : "Send Reset Code"}
-            </button>
-          </form>
-        )}
-
-        {step === "reset" && (
-          <form onSubmit={handleResetPassword} className="mt-5 space-y-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-700">
-                Reset Code
-              </label>
-              <input
-                type="text"
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="6-digit code"
-                className="mt-1.5 w-full rounded-lg border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-neutral-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-700">
-                New Password
-              </label>
-              <input
-                type="password"
-                required
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                className="mt-1.5 w-full rounded-lg border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-neutral-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-700">
-                Confirm New Password
-              </label>
-              <input
-                type="password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                className="mt-1.5 w-full rounded-lg border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-neutral-900"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-lg bg-neutral-900 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-50"
-            >
-              {loading ? "Updating..." : "Update Password"}
-            </button>
-          </form>
-        )}
-
-        {step === "done" && (
-          <div className="mt-6">
-            <Link
-              href="/login"
-              className="block w-full rounded-lg bg-neutral-900 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-neutral-800"
-            >
-              Go to Login
-            </Link>
           </div>
-        )}
 
-        <div className="mt-6 text-center">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#454B42]">
+              Email or Username
+            </label>
+            <input
+              type="text"
+              required
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="e.g. admin@rns.com or customer@rns.com"
+              className="w-full rounded-xl border border-[#E5E0D5] bg-[#FCFBF8] px-4 py-3 text-sm text-[#343A32] outline-none transition focus:border-[#91A68C] focus:ring-2 focus:ring-[#91A68C]/20"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#454B42]">
+              New Password
+            </label>
+            <input
+              type="password"
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="At least 6 characters"
+              className="w-full rounded-xl border border-[#E5E0D5] bg-[#FCFBF8] px-4 py-3 text-sm text-[#343A32] outline-none transition focus:border-[#91A68C] focus:ring-2 focus:ring-[#91A68C]/20"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#454B42]">
+              Confirm New Password
+            </label>
+            <input
+              type="password"
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              className="w-full rounded-xl border border-[#E5E0D5] bg-[#FCFBF8] px-4 py-3 text-sm text-[#343A32] outline-none transition focus:border-[#91A68C] focus:ring-2 focus:ring-[#91A68C]/20"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-[#91A68C] py-3.5 text-sm font-semibold tracking-wide text-white transition hover:bg-[#71896C] disabled:opacity-60"
+          >
+            {loading ? "Saving Password..." : "SET NEW PASSWORD"}
+          </button>
+        </form>
+
+        <div className="mt-6 flex items-center justify-between text-xs">
           <Link
             href="/login"
-            className="text-xs font-medium text-neutral-600 underline hover:text-neutral-900"
+            className="font-semibold text-[#71896C] hover:underline"
           >
-            Back to Login
+            ← Back to Login
+          </Link>
+          <Link
+            href="/"
+            className="text-[#888C82] hover:text-[#343A32]"
+          >
+            Home
           </Link>
         </div>
       </div>

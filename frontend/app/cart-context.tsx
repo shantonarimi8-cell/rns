@@ -13,6 +13,7 @@ export type CartItem = {
   price: number;
   quantity: number;
   size?: string;
+  image?: string;
 };
 
 type CartContextType = {
@@ -45,12 +46,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const parsed = JSON.parse(saved);
 
         if (Array.isArray(parsed)) {
-          const normalized = parsed
+          const normalized: CartItem[] = parsed
             .filter((item) => item && typeof item.id === "number")
             .map((item) => ({
               ...item,
               price: Number(item.price) || 0,
               quantity: Number(item.quantity) || 0,
+              image: typeof item.image === "string" ? item.image : undefined,
             }))
             .filter((item) => item.quantity > 0);
 
@@ -86,7 +88,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (existing) {
         return currentCart.map((item) =>
           isSameCartItem(item, product.id, product.size)
-            ? { ...item, quantity: item.quantity + amount }
+            ? {
+                ...item,
+                quantity: item.quantity + amount,
+                image: product.image ?? item.image,
+              }
             : item
         );
       }

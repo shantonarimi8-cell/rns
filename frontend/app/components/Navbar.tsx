@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -169,10 +169,43 @@ export default function Navbar() {
           </Link>
 
           <Link
-            href="/cart"
-            className="relative flex items-center text-xs font-semibold text-black sm:text-sm"
+            href="/wishlist"
+            aria-label="Wishlist"
+            title="Wishlist"
+            className="inline-flex items-center justify-center text-black transition hover:opacity-70"
           >
-            <span>Cart</span>
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z" />
+            </svg>
+          </Link>
+
+          <Link
+            href="/cart"
+            aria-label="Cart"
+            title="Cart"
+            className="relative inline-flex items-center text-xs font-semibold text-black sm:text-sm"
+          >
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="9" cy="20" r="1.5" />
+              <circle cx="17" cy="20" r="1.5" />
+              <path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6" />
+            </svg>
             <span className="ml-1 rounded-full bg-black px-2 py-0.5 text-[11px] text-white sm:text-xs">
               {totalItems}
             </span>

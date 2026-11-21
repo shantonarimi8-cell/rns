@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -29,14 +29,22 @@ export default function OrdersPage() {
     async function loadOrders() {
       try {
         const res = await fetch("/api/orders", { cache: "no-store" });
-        const data = await res.json();
-
-        if (!res.ok) {
-          setError(data.error || "Could not load orders.");
+        const raw = await res.text();
+        let data: unknown;
+        try {
+          data = raw ? JSON.parse(raw) : [];
+        } catch {
+          setError("API returned HTML instead of JSON. Check BACKEND_URL on Vercel.");
           return;
         }
 
-        setOrders(Array.isArray(data) ? data : []);
+        if (!res.ok) {
+          const errObj = data as { error?: string };
+          setError(errObj?.error || "Could not load orders.");
+          return;
+        }
+
+        setOrders(Array.isArray(data) ? (data as OrderRecord[]) : []);
       } catch (err) {
         console.error(err);
         setError("Failed to load orders.");
@@ -60,9 +68,7 @@ export default function OrdersPage() {
     <main className="min-h-screen bg-[#F7F4EC] p-4 text-[#343A32] md:p-8">
       <div className="mx-auto max-w-4xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-bold text-black md:text-4xl">
-            My Orders
-          </h1>
+          <h1 className="text-3xl font-bold text-black md:text-4xl">My Orders</h1>
           <Link
             href="/products"
             className="text-sm text-[#747B6D] underline hover:text-black"
@@ -84,69 +90,37 @@ export default function OrdersPage() {
               href="/products"
               className="mt-4 inline-block rounded-lg bg-black px-6 py-3 text-sm font-medium text-white hover:bg-gray-800"
             >
-              Start Shopping
+              Browse Products
             </Link>
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {orders.map((order) => (
               <div
                 key={order.id}
-                className="rounded-2xl border border-[#343A32]/15 bg-white p-5 shadow-sm md:p-6"
+                className="rounded-2xl border border-[#343A32]/15 bg-white p-6 shadow-sm"
               >
-                <div className="flex flex-col justify-between gap-3 border-b border-[#343A32]/10 pb-4 sm:flex-row sm:items-center">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                   <div>
-                    <h2 className="text-lg font-bold text-black">
-                      Order #RNS-{order.id}
-                    </h2>
-                    <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
-                      <span className="rounded-md bg-[#F7F4EC] px-2.5 py-1 font-medium text-[#343A32]">
-                        Payment: <strong>{order.paymentMethod}</strong>
-                      </span>
-                      <span className="rounded-md bg-[#F7F4EC] px-2.5 py-1 font-medium text-[#343A32]">
-                        Device: <strong>{order.deviceUsed || "Unknown"}</strong>
-                      </span>
-                    </div>
+                    <p className="text-sm font-bold text-black">Order #RNS-{order.id}</p>
+                    <p className="text-xs text-gray-500">
+                      Status: {order.status} · Payment: {order.paymentMethod}
+                    </p>
                   </div>
-
-                  <span className="w-fit rounded-full bg-black px-3 py-1 text-xs font-semibold text-white">
-                    {order.status}
-                  </span>
+                  <p className="text-lg font-bold text-black">
+                    ৳{Number(order.total).toLocaleString("en-BD")}
+                  </p>
                 </div>
-
-                <div className="divide-y divide-[#343A32]/10 py-3">
-                  {order.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-black">
-                          {item.name} × {item.quantity}
-                        </span>
-                        {item.size && (
-                          <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">
-                            {item.size}
-                          </span>
-                        )}
-                      </div>
-                      <span className="font-semibold text-black">
-                        ৳
-                        {Number(item.price * item.quantity).toLocaleString(
-                          "en-BD"
-                        )}
+                <div className="mt-3 space-y-1 text-sm">
+                  {order.items?.map((item) => (
+                    <div key={item.id} className="flex justify-between">
+                      <span>
+                        {item.name} × {item.quantity}
+                        {item.size ? ` (${item.size})` : ""}
                       </span>
+                      <span>৳{(Number(item.price) * Number(item.quantity)).toLocaleString("en-BD")}</span>
                     </div>
                   ))}
-                </div>
-
-                <div className="flex items-center justify-between border-t border-[#343A32]/10 pt-4">
-                  <span className="text-sm font-medium text-gray-600">
-                    Total Paid / Payable
-                  </span>
-                  <span className="text-xl font-bold text-black">
-                    ৳{Number(order.total).toLocaleString("en-BD")}
-                  </span>
                 </div>
               </div>
             ))}

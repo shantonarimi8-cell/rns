@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -212,20 +212,6 @@ export default function Navbar() {
           </Link>
         </div>
       </div>
-
-      <nav className="border-t border-gray-100">
-        <div className="mx-auto flex max-w-6xl gap-4 overflow-x-auto px-3 py-2 text-xs sm:gap-6 sm:px-4 sm:text-sm">
-          {categories.map((cat) => (
-            <Link
-              key={cat.name}
-              href={cat.href}
-              className="shrink-0 whitespace-nowrap text-black hover:underline"
-            >
-              {cat.name}
-            </Link>
-          ))}
-        </div>
-      </nav>
     </header>
   );
 }

@@ -29,7 +29,7 @@ export async function getAdminUser(): Promise<AdminUser | null> {
   const users = await db.orm.public.User.all();
   const user = users.find((u) => u.id === userId);
 
-  if (!user || user.email.toLowerCase() !== adminEmail) {
+  if (!user || String(user.email || "").trim().toLowerCase() !== adminEmail) {
     return null;
   }
 

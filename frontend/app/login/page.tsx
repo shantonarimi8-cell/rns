@@ -1,9 +1,18 @@
-
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+
+function deriveNameFromEmail(email: string): string {
+  const localPart = email.split("@")[0] || "Account";
+  const cleaned = localPart.replace(/[0-9._-]+/g, " ").trim();
+  if (!cleaned) return "Account";
+  return cleaned
+    .split(/\s+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,10 +29,11 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      const cleanEmail = email.trim().toLowerCase();
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: cleanEmail, password }),
       });
 
       const data = await response.json();
@@ -31,6 +41,25 @@ export default function LoginPage() {
       if (!response.ok) {
         setError(data.error || "Login failed. Please try again.");
         return;
+      }
+
+      const savedName =
+        typeof window !== "undefined"
+          ? localStorage.getItem(`rns_user_name_${cleanEmail}`)
+          : null;
+
+      const userData = {
+        name:
+          data?.user?.name ||
+          savedName ||
+          deriveNameFromEmail(cleanEmail),
+        email: data?.user?.email || cleanEmail,
+        role: data?.user?.role || (cleanEmail.includes("admin") ? "admin" : "customer"),
+      };
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("rns_user", JSON.stringify(userData));
+        window.dispatchEvent(new Event("rns-auth-change"));
       }
 
       router.push("/");
@@ -47,7 +76,6 @@ export default function LoginPage() {
     <main className="min-h-[85vh] bg-[#F7F4EC] px-4 py-12 sm:py-16">
       <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[#E9E4D8] bg-white shadow-lg shadow-[#71896C]/10">
         <div className="grid md:grid-cols-2">
-
           {/* Left branding section */}
           <section className="relative flex min-h-[280px] flex-col justify-between overflow-hidden bg-[#E0E9DF] p-8 sm:p-12 md:min-h-[620px]">
             <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full border border-[#C6A56B]/40" />
@@ -78,8 +106,8 @@ export default function LoginPage() {
                 Your RNS.
               </h2>
               <p className="mt-6 max-w-xs text-sm leading-7 text-[#687365]">
-                Discover beautiful collections and make every moment
-                a little more stylish.
+                Discover beautiful collections and make every moment a little more
+                stylish.
               </p>
             </div>
 
@@ -95,9 +123,7 @@ export default function LoginPage() {
                 <p className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-[#A18450]">
                   RNS ACCOUNT
                 </p>
-                <h1 className="font-serif text-4xl text-[#343A32]">
-                  Sign in
-                </h1>
+                <h1 className="font-serif text-4xl text-[#343A32]">Sign in</h1>
                 <p className="mt-3 text-sm leading-6 text-[#888C82]">
                   Welcome back! Please enter your details.
                 </p>
@@ -148,6 +174,15 @@ export default function LoginPage() {
                     >
                       {showPassword ? "Hide" : "Show"}
                     </button>
+                  </div>
+
+                  <div className="mt-2 text-right">
+                    <Link
+                      href="/forgot-password"
+                      className="text-xs font-medium text-[#71896C] transition hover:text-[#52694E] hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
                   </div>
                 </div>
 

@@ -12,20 +12,26 @@ export type CartItem = {
   name: string;
   price: number;
   quantity: number;
+  size?: string;
+  image?: string;
 };
 
 type CartContextType = {
   cart: CartItem[];
   addToCart: (product: CartItem) => void;
-  removeFromCart: (id: number) => void;
-  increaseQuantity: (id: number) => void;
-  decreaseQuantity: (id: number) => void;
+  removeFromCart: (id: number, size?: string) => void;
+  increaseQuantity: (id: number, size?: string) => void;
+  decreaseQuantity: (id: number, size?: string) => void;
   setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
 };
 
 const CART_STORAGE_KEY = "rns_cart";
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
+
+function isSameCartItem(a: CartItem, id: number, size?: string) {
+  return a.id === id && (a.size || "") === (size || "");
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -40,7 +46,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const parsed = JSON.parse(saved);
 
         if (Array.isArray(parsed)) {
-          setCart(parsed);
+          const normalized: CartItem[] = parsed
+            .filter((item) => item && typeof item.id === "number")
+            .map((item) => ({
+              ...item,
+              price: Number(item.price) || 0,
+              quantity: Number(item.quantity) || 0,
+              image: typeof item.image === "string" ? item.image : undefined,
+            }))
+            .filter((item) => item.quantity > 0);
+
+          setCart(normalized);
         }
       }
     } catch (error) {
@@ -65,12 +81,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const amount = product.quantity > 0 ? product.quantity : 1;
 
     setCart((currentCart) => {
-      const existing = currentCart.find((item) => item.id === product.id);
+      const existing = currentCart.find((item) =>
+        isSameCartItem(item, product.id, product.size)
+      );
 
       if (existing) {
         return currentCart.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + amount }
+          isSameCartItem(item, product.id, product.size)
+            ? {
+                ...item,
+                quantity: item.quantity + amount,
+                image: product.image ?? item.image,
+              }
             : item
         );
       }
@@ -79,25 +101,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const removeFromCart = (id: number) => {
-    setCart((currentCart) => currentCart.filter((item) => item.id !== id));
+  const removeFromCart = (id: number, size?: string) => {
+    setCart((currentCart) =>
+      currentCart.filter((item) => !isSameCartItem(item, id, size))
+    );
   };
 
-  const increaseQuantity = (id: number) => {
+  const increaseQuantity = (id: number, size?: string) => {
     setCart((currentCart) =>
       currentCart.map((item) =>
-        item.id === id ? { ...item, quantity: item.quantity + 1 } : item
+        isSameCartItem(item, id, size)
+          ? { ...item, quantity: item.quantity + 1 }
+          : item
       )
     );
   };
 
-  const decreaseQuantity = (id: number) => {
+  const decreaseQuantity = (id: number, size?: string) => {
     setCart((currentCart) =>
-      currentCart.map((item) =>
-        item.id === id && item.quantity > 1
-          ? { ...item, quantity: item.quantity - 1 }
-          : item
-      )
+      currentCart
+        .map((item) =>
+          isSameCartItem(item, id, size)
+            ? { ...item, quantity: item.quantity - 1 }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
     );
   };
 

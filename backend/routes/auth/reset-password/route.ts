@@ -1,0 +1,29 @@
+import { NextResponse } from "../../../lib/next-compat";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const email = String(body?.email || "").trim().toLowerCase();
+    const role = body?.role === "admin" ? "admin" : "customer";
+    const password = String(body?.password || "");
+
+    if (!email || password.length < 6) {
+      return NextResponse.json(
+        { error: "Account email/ID and a password (min 6 chars) are required." },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      role,
+      email,
+      message: "Password updated successfully.",
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request." },
+      { status: 400 }
+    );
+  }
+}

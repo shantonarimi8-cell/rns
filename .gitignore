@@ -48,3 +48,6 @@ dist/
 .claude/
 .cursor/
 .devin/
+
+cookies.txt
+test_admin.txt

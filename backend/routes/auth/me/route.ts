@@ -27,13 +27,14 @@ export async function GET() {
       const users = await db.orm.public.User.all();
       const matched = users.find((u) => Number(u.id) === Number(userId));
       if (matched) {
-        const email = String(matched.email || adminEmail).trim().toLowerCase();
+        const record = matched as Record<string, unknown>;
+        const email = String(record.email || adminEmail).trim().toLowerCase();
         const role =
-          email === adminEmail || matched.role === "admin" ? "admin" : "customer";
+          email === adminEmail || record.role === "admin" ? "admin" : "customer";
         return NextResponse.json({
           user: {
-            id: Number(matched.id) || userId,
-            name: String(matched.name || (role === "admin" ? "Admin" : nameFromEmail(email))),
+            id: Number(record.id) || userId,
+            name: String(record.name || (role === "admin" ? "Admin" : nameFromEmail(email))),
             email,
             role,
           },

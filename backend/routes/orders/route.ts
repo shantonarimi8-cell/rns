@@ -8,6 +8,9 @@ type OrderItemInput = {
   size?: string;
 };
 
+type OrderCreateInput = Parameters<typeof db.orm.public.Order.create>[0];
+type OrderItemCreateInput = Parameters<typeof db.orm.public.OrderItem.create>[0];
+
 function detectDeviceUsed(request: Request): string {
   const ua = request.headers.get("user-agent") || "";
   const normalized = ua.toLowerCase();
@@ -54,24 +57,36 @@ export async function GET() {
     const myOrders = allOrders
       .filter((order) => Number(order.userId) === Number(userId))
       .sort((a, b) => Number(b.id) - Number(a.id))
-      .map((order) => ({
-        id: order.id,
-        status: order.status,
-        paymentMethod: order.paymentMethod ?? "Cash on Delivery",
-        deviceUsed: order.deviceUsed ?? "Unknown",
-        total: Number(order.total),
-        items: allItems
-          .filter((item) => Number(item.orderId) === Number(order.id))
-          .map((item) => ({
-            id: item.id,
-            name:
-              allProducts.find((p) => Number(p.id) === Number(item.productId))
-                ?.name ?? "Unknown product",
-            quantity: Number(item.quantity),
-            price: Number(item.price),
-            size: item.size ?? null,
-          })),
-      }));
+      .map((order) => {
+        const orderRecord = order as Record<string, unknown>;
+        return {
+          id: order.id,
+          status: order.status,
+          paymentMethod: order.paymentMethod ?? "Cash on Delivery",
+          deviceUsed:
+            typeof orderRecord.deviceUsed === "string" && orderRecord.deviceUsed
+              ? orderRecord.deviceUsed
+              : "Unknown",
+          total: Number(order.total),
+          items: allItems
+            .filter((item) => Number(item.orderId) === Number(order.id))
+            .map((item) => {
+              const itemRecord = item as Record<string, unknown>;
+              return {
+                id: item.id,
+                name:
+                  allProducts.find((p) => Number(p.id) === Number(item.productId))
+                    ?.name ?? "Unknown product",
+                quantity: Number(item.quantity),
+                price: Number(item.price),
+                size:
+                  typeof itemRecord.size === "string" && itemRecord.size
+                    ? itemRecord.size
+                    : null,
+              };
+            }),
+        };
+      });
 
     return NextResponse.json(myOrders);
   } catch (error) {
@@ -186,46 +201,44 @@ export async function POST(request: Request) {
       lines.push({ productId, quantity, price, size });
     }
 
-    const orderPayload: Record<string, unknown> = {
+    const baseOrderData: OrderCreateInput = {
       customerName,
       customerPhone,
       address,
       paymentMethod,
-      deviceUsed,
       status: "Processing",
       total: String(total),
       userId: Number(userId),
     };
 
+    const orderWithDevice = {
+      ...baseOrderData,
+      deviceUsed,
+    } as unknown as OrderCreateInput;
+
     let order;
     try {
-      order = await db.orm.public.Order.create(orderPayload);
+      order = await db.orm.public.Order.create(orderWithDevice);
     } catch {
-      // Fallback in case ORM schema cache doesn't recognize deviceUsed yet
-      const fallbackPayload = { ...orderPayload };
-      delete fallbackPayload.deviceUsed;
-      order = await db.orm.public.Order.create(fallbackPayload);
+      order = await db.orm.public.Order.create(baseOrderData);
     }
 
     for (const line of lines) {
-      const itemPayload: Record<string, unknown> = {
-        orderId: order.id,
+      const baseItemData: OrderItemCreateInput = {
+        orderId: Number(order.id),
         productId: line.productId,
         quantity: line.quantity,
         price: String(line.price),
       };
 
-      if (line.size) {
-        itemPayload.size = line.size;
-      }
+      const itemWithSize = line.size
+        ? ({ ...baseItemData, size: line.size } as unknown as OrderItemCreateInput)
+        : baseItemData;
 
       try {
-        await db.orm.public.OrderItem.create(itemPayload);
+        await db.orm.public.OrderItem.create(itemWithSize);
       } catch {
-        // Fallback if OrderItem table doesn't have a size column
-        const fallbackItem = { ...itemPayload };
-        delete fallbackItem.size;
-        await db.orm.public.OrderItem.create(fallbackItem);
+        await db.orm.public.OrderItem.create(baseItemData);
       }
     }
 

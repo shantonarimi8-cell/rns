@@ -33,9 +33,10 @@ export async function POST(request: Request) {
       const users = await db.orm.public.User.all();
       const matched = users.find((u) => String(u.email || "").trim().toLowerCase() === email);
       if (matched) {
-        userId = Number(matched.id) || userId;
-        name = String(matched.name || name);
-        if (isAdminEmail || matched.role === "admin") {
+        const record = matched as Record<string, unknown>;
+        userId = Number(record.id) || userId;
+        name = String(record.name || name);
+        if (isAdminEmail || record.role === "admin") {
           role = "admin";
         }
       }

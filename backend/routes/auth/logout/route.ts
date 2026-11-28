@@ -1,16 +1,12 @@
 import { NextResponse } from "../../../lib/next-compat";
-import { SESSION_COOKIE } from "../../../lib/session";
 
 export async function POST() {
   const response = NextResponse.json({ ok: true });
-
-  response.cookies.set(SESSION_COOKIE, "", {
+  response.cookies.set("rns_session", "", {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 0,
   });
-
   return response;
 }

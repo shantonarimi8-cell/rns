@@ -34,6 +34,10 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
 
+  if (pathname === "/admin/login") {
+    return <>{children}</>;
+  }
+
   return (
     <div className="min-h-screen bg-[#F7F4EC] md:flex">
 

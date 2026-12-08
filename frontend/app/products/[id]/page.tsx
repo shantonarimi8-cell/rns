@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCart } from "../../cart-context";
+import {
+  formatProductSize,
+  getDefaultProductSize,
+  getProductSizeOptions,
+  KIDS_AGE_SIZES,
+} from "../../product-sizing";
 
 type Product = {
   id: number;
@@ -14,6 +20,10 @@ type Product = {
   imageUrl: string | null;
   isActive: boolean;
   categoryId?: number;
+  category?: {
+    slug?: string;
+    name?: string;
+  };
 };
 
 const CATEGORY_PRODUCT_IMAGES: Record<string, Record<string, string>> = {
@@ -195,7 +205,7 @@ function getProductImage(name: string, customImageUrl: string | null) {
 export default function ProductDetailsPage() {
   const params = useParams();
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, setBuyNowSelection } = useCart();
 
   const productId = Number(params?.id);
 
@@ -203,8 +213,12 @@ export default function ProductDetailsPage() {
   const [suggestedProducts, setSuggestedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [stockError, setStockError] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const addGuardRef = useRef(false);
 
   useEffect(() => {
     async function fetchDetailsAndSuggestions() {
@@ -218,6 +232,7 @@ export default function ProductDetailsPage() {
       setError("");
       setAdded(false);
       setQuantity(1);
+      setSelectedSize(null);
 
       try {
         const res = await fetch("/api/products");
@@ -254,32 +269,60 @@ export default function ProductDetailsPage() {
     fetchDetailsAndSuggestions();
   }, [productId]);
 
-  const handleAddToCart = () => {
-    if (!product || product.stock <= 0) return;
+  const sizeOptions = product ? getProductSizeOptions(product, null) : null;
+  const isKids = sizeOptions === KIDS_AGE_SIZES;
+  const activeSize = selectedSize || getDefaultProductSize(sizeOptions);
+  const formattedSize = formatProductSize(activeSize, sizeOptions);
 
-    addToCart({
+  const handleAddToCart = () => {
+    if (!product || product.stock <= 0 || addGuardRef.current) return;
+
+    addGuardRef.current = true;
+    setIsAdding(true);
+    const addedToCart = addToCart({
       id: product.id,
       name: product.name,
       price: product.price,
       quantity,
+      stock: product.stock,
       image: getProductImage(product.name, product.imageUrl),
+      ...(formattedSize ? { size: formattedSize } : {}),
     });
 
+    if (!addedToCart) {
+      addGuardRef.current = false;
+      setIsAdding(false);
+      setStockError(
+        `Only ${product.stock} of this product are available. Reduce the quantity in your cart before adding more.`
+      );
+      return;
+    }
+
+    setStockError("");
     setAdded(true);
+    setTimeout(() => {
+      addGuardRef.current = false;
+      setIsAdding(false);
+    }, 500);
   };
 
   const handleBuyNow = () => {
     if (!product || product.stock <= 0) return;
 
-    addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      quantity,
-      image: getProductImage(product.name, product.imageUrl),
-    });
+    setBuyNowSelection([
+      {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        quantity,
+        stock: product.stock,
+        image: getProductImage(product.name, product.imageUrl),
+        ...(formattedSize ? { size: formattedSize } : {}),
+      },
+    ]);
 
-    router.push("/cart");
+    setStockError("");
+    router.push("/checkout");
   };
 
   if (loading) {
@@ -347,6 +390,43 @@ export default function ProductDetailsPage() {
           </div>
 
           <div className="mt-6 space-y-4">
+            {sizeOptions && (
+              <div>
+                <p className="mb-2 text-sm font-medium text-gray-700">
+                  {isKids ? "Age (Yrs)" : "Size"}: {formattedSize}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {sizeOptions.map((size) => {
+                    const selected = activeSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setSelectedSize(size)}
+                        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+                          selected
+                            ? "bg-black text-white"
+                            : "border border-gray-300 bg-white text-gray-700 hover:border-black"
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {stockError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+              >
+                {stockError}
+              </p>
+            )}
+
             {product.stock > 0 && (
               <div className="flex items-center gap-3">
                 <span className="text-sm font-medium text-gray-700">
@@ -376,11 +456,13 @@ export default function ProductDetailsPage() {
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={product.stock <= 0}
+                disabled={product.stock <= 0 || isAdding}
                 className="flex-1 rounded-lg border border-black bg-white py-3 font-semibold text-black hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {product.stock <= 0
                   ? "Out of Stock"
+                  : isAdding
+                    ? "Adding..."
                   : added
                     ? "Added to Cart ✓"
                     : "Add to Cart"}

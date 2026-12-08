@@ -74,6 +74,10 @@ export default function Navbar() {
     return () => window.removeEventListener("focus", handleFocus);
   }, [loadUser]);
 
+  if (pathname === "/admin/login") {
+    return null;
+  }
+
   const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const text = search.trim();

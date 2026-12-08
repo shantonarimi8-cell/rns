@@ -19,6 +19,7 @@ export default function WishlistPage() {
   const [loading, setLoading] = useState(true);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [addedId, setAddedId] = useState<number | null>(null);
+  const [stockError, setStockError] = useState("");
 
   useEffect(() => {
     async function loadWishlist() {
@@ -60,19 +61,37 @@ export default function WishlistPage() {
   };
 
   const handleAddToCart = (item: WishlistProduct) => {
-    addToCart({
+    const added = addToCart({
       id: item.id,
       name: item.name,
       price: item.price,
       quantity: 1,
+      stock: item.stock,
     });
 
+    if (!added) {
+      setStockError(
+        `Only ${item.stock} of ${item.name} are available. Reduce the quantity in your cart before adding more.`
+      );
+      return;
+    }
+
+    setStockError("");
     setAddedId(item.id);
   };
 
   return (
     <main className="mx-auto max-w-6xl p-4 md:p-8">
       <h1 className="mb-8 text-4xl font-bold text-black">My Wishlist</h1>
+
+      {stockError && (
+        <p
+          role="alert"
+          className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {stockError}
+        </p>
+      )}
 
       {loading && <p className="text-gray-600">Loading your wishlist...</p>}
 

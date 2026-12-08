@@ -11,6 +11,15 @@ type OrderItemInput = {
 type OrderCreateInput = Parameters<typeof db.orm.public.Order.create>[0];
 type OrderItemCreateInput = Parameters<typeof db.orm.public.OrderItem.create>[0];
 
+class OrderRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
 function detectDeviceUsed(request: Request): string {
   const ua = request.headers.get("user-agent") || "";
   const normalized = ua.toLowerCase();
@@ -115,23 +124,30 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json().catch(() => null);
+    const body: unknown = await request.json().catch(() => null);
 
-    if (!body || typeof body !== "object") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { error: "Invalid request payload" },
         { status: 400 }
       );
     }
 
-    const customerName = String(body.customerName ?? "").trim();
-    const customerPhone = String(body.customerPhone ?? "").trim();
-    const address = String(body.address ?? "").trim();
+    const requestBody = body as {
+      customerName?: unknown;
+      customerPhone?: unknown;
+      address?: unknown;
+      paymentMethod?: unknown;
+      items?: unknown;
+    };
+    const customerName = String(requestBody.customerName ?? "").trim();
+    const customerPhone = String(requestBody.customerPhone ?? "").trim();
+    const address = String(requestBody.address ?? "").trim();
     const paymentMethod =
-      String(body.paymentMethod ?? "").trim() || "Cash on Delivery";
+      String(requestBody.paymentMethod ?? "").trim() || "Cash on Delivery";
     const deviceUsed = detectDeviceUsed(request);
-    const items: OrderItemInput[] = Array.isArray(body.items)
-      ? body.items
+    const items: unknown[] = Array.isArray(requestBody.items)
+      ? requestBody.items
       : [];
 
     if (!customerName || !customerPhone || !address) {
@@ -145,29 +161,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
     }
 
-    const products = await db.orm.public.Product.all();
-
-    let total = 0;
-    const lines: {
-      productId: number;
-      quantity: number;
-      price: number;
-      size: string | null;
-    }[] = [];
-
-    const requestedQtyByProduct = new Map<number, number>();
-
+    const lines: OrderItemInput[] = [];
     for (const item of items) {
-      const productId = Number(item.productId);
-      const quantity = Number(item.quantity);
-      const size =
-        typeof item.size === "string" && item.size.trim().length > 0
-          ? item.size.trim()
-          : null;
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        return NextResponse.json(
+          { error: "Invalid item in cart" },
+          { status: 400 }
+        );
+      }
+
+      const itemInput = item as { productId?: unknown; quantity?: unknown; size?: unknown };
+      const productId = Number(itemInput.productId);
+      const quantity = Number(itemInput.quantity);
 
       if (
-        !Number.isInteger(productId) ||
-        !Number.isInteger(quantity) ||
+        !Number.isSafeInteger(productId) ||
+        productId < 1 ||
+        !Number.isSafeInteger(quantity) ||
         quantity < 1
       ) {
         return NextResponse.json(
@@ -176,91 +186,161 @@ export async function POST(request: Request) {
         );
       }
 
-      const product = products.find((p) => Number(p.id) === productId);
-
-      if (!product || !product.isActive) {
-        return NextResponse.json(
-          { error: "A product in your cart is no longer available" },
-          { status: 400 }
-        );
-      }
-
-      const cumulativeQty =
-        (requestedQtyByProduct.get(productId) ?? 0) + quantity;
-      requestedQtyByProduct.set(productId, cumulativeQty);
-
-      if (Number(product.stock) < cumulativeQty) {
-        return NextResponse.json(
-          { error: `Not enough stock for ${product.name}` },
-          { status: 400 }
-        );
-      }
-
-      const price = Number(product.price);
-      total += price * quantity;
-      lines.push({ productId, quantity, price, size });
-    }
-
-    const baseOrderData: OrderCreateInput = {
-      customerName,
-      customerPhone,
-      address,
-      paymentMethod,
-      status: "Processing",
-      total: String(total),
-      userId: Number(userId),
-    };
-
-    const orderWithDevice = {
-      ...baseOrderData,
-      deviceUsed,
-    } as unknown as OrderCreateInput;
-
-    let order;
-    try {
-      order = await db.orm.public.Order.create(orderWithDevice);
-    } catch {
-      order = await db.orm.public.Order.create(baseOrderData);
-    }
-
-    for (const line of lines) {
-      const baseItemData: OrderItemCreateInput = {
-        orderId: Number(order.id),
-        productId: line.productId,
-        quantity: line.quantity,
-        price: String(line.price),
-      };
-
-      const itemWithSize = line.size
-        ? ({ ...baseItemData, size: line.size } as unknown as OrderItemCreateInput)
-        : baseItemData;
-
-      try {
-        await db.orm.public.OrderItem.create(itemWithSize);
-      } catch {
-        await db.orm.public.OrderItem.create(baseItemData);
-      }
-    }
-
-    for (const [productId, totalSold] of requestedQtyByProduct.entries()) {
-      const product = products.find((p) => Number(p.id) === productId)!;
-      const nextStock = Math.max(0, Number(product.stock) - totalSold);
-      await db.orm.public.Product.where({ id: productId }).update({
-        stock: nextStock,
+      lines.push({
+        productId,
+        quantity,
+        ...(typeof itemInput.size === "string" && itemInput.size.trim()
+          ? { size: itemInput.size.trim() }
+          : {}),
       });
     }
 
+    const requestedQtyByProduct = new Map<number, number>();
+    for (const line of lines) {
+      const total = (requestedQtyByProduct.get(line.productId) ?? 0) + line.quantity;
+      if (!Number.isSafeInteger(total)) {
+        return NextResponse.json(
+          { error: "Requested quantity is too large" },
+          { status: 400 }
+        );
+      }
+      requestedQtyByProduct.set(line.productId, total);
+    }
+
+    const orderColumns =
+      db.contract.storage.namespaces.public.entries.table.order.columns;
+    const orderItemColumns =
+      db.contract.storage.namespaces.public.entries.table.orderItem.columns;
+    const canStoreDeviceUsed = Object.prototype.hasOwnProperty.call(
+      orderColumns,
+      "deviceUsed"
+    );
+    const canStoreSize = Object.prototype.hasOwnProperty.call(
+      orderItemColumns,
+      "size"
+    );
+
+    const createdOrder = await db.transaction(async (tx) => {
+      const products = await tx.orm.public.Product.all();
+      const productsById = new Map(
+        products.map((product) => [Number(product.id), product])
+      );
+      const quantities = [...requestedQtyByProduct.entries()].sort(
+        ([left], [right]) => left - right
+      );
+
+      for (const [productId, quantity] of quantities) {
+        const product = productsById.get(productId);
+        if (!product || !product.isActive) {
+          throw new OrderRequestError(
+            "A product in your cart is no longer available.",
+            409
+          );
+        }
+
+        const stock = Number(product.stock);
+        if (!Number.isSafeInteger(stock) || stock < 0) {
+          throw new OrderRequestError(
+            "Stock information is unavailable for a product in your cart.",
+            409
+          );
+        }
+        if (quantity > stock) {
+          throw new OrderRequestError(
+            `Not enough stock for ${product.name}. Only ${stock} currently available; update your cart and try again.`,
+            409
+          );
+        }
+      }
+
+      const pricedLines = lines.map((line) => {
+        const product = productsById.get(line.productId)!;
+        const price = Number(product.price);
+        if (!Number.isFinite(price) || price < 0) {
+          throw new OrderRequestError(
+            `The price for ${product.name} is unavailable. Please try again.`,
+            409
+          );
+        }
+
+        return { ...line, price };
+      });
+      const total = pricedLines.reduce(
+        (sum, line) => sum + line.price * line.quantity,
+        0
+      );
+
+      for (const [productId, quantity] of quantities) {
+        const product = productsById.get(productId)!;
+        const stock = Number(product.stock);
+        const updated = await tx.orm.public.Product.where({
+          id: productId,
+          stock,
+        }).updateAndCount({ stock: stock - quantity });
+
+        if (updated !== 1) {
+          throw new OrderRequestError(
+            "Stock changed while placing your order. Please refresh your cart and try again.",
+            409
+          );
+        }
+      }
+
+      const baseOrderData: OrderCreateInput = {
+        customerName,
+        customerPhone,
+        address,
+        paymentMethod,
+        status: "Processing",
+        total: String(total),
+        userId: Number(userId),
+      };
+      const orderData = canStoreDeviceUsed
+        ? ({ ...baseOrderData, deviceUsed } as unknown as OrderCreateInput)
+        : baseOrderData;
+      const order = await tx.orm.public.Order.create(orderData);
+
+      for (const line of pricedLines) {
+        const baseItemData: OrderItemCreateInput = {
+          orderId: Number(order.id),
+          productId: line.productId,
+          quantity: line.quantity,
+          price: String(line.price),
+        };
+        const itemData =
+          line.size && canStoreSize
+            ? ({
+                ...baseItemData,
+                size: line.size,
+              } as unknown as OrderItemCreateInput)
+            : baseItemData;
+
+        await tx.orm.public.OrderItem.create(itemData);
+      }
+
+      return { order, total };
+    });
+
     return NextResponse.json(
-      { id: order.id, total, paymentMethod, deviceUsed },
+      {
+        id: createdOrder.order.id,
+        total: createdOrder.total,
+        paymentMethod,
+        deviceUsed,
+      },
       { status: 201 }
     );
   } catch (error) {
-    console.error("Failed to create order:", error);
-    const message =
-      error instanceof Error ? error.message : "Failed to create order";
+    if (error instanceof OrderRequestError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
 
+    console.error("Failed to create order:", error);
     return NextResponse.json(
-      { error: "Failed to create order", details: message },
+      { error: "Unable to place your order right now. Please try again." },
       { status: 500 }
     );
   }

@@ -2,8 +2,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -12,17 +14,20 @@ export type CartItem = {
   name: string;
   price: number;
   quantity: number;
+  stock?: number;
   size?: string;
   image?: string;
 };
 
 type CartContextType = {
   cart: CartItem[];
-  addToCart: (product: CartItem) => void;
+  buyNowSelection: CartItem[] | null;
+  addToCart: (product: CartItem) => boolean;
   removeFromCart: (id: number, size?: string) => void;
-  increaseQuantity: (id: number, size?: string) => void;
+  increaseQuantity: (id: number, size?: string, stockLimit?: number) => boolean;
   decreaseQuantity: (id: number, size?: string) => void;
   setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
+  setBuyNowSelection: (items: CartItem[] | null) => void;
 };
 
 const CART_STORAGE_KEY = "rns_cart";
@@ -34,8 +39,21 @@ function isSameCartItem(a: CartItem, id: number, size?: string) {
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCartState] = useState<CartItem[]>([]);
+  const [buyNowSelection, setBuyNowSelection] = useState<CartItem[] | null>(
+    null
+  );
   const [loaded, setLoaded] = useState(false);
+  const cartRef = useRef<CartItem[]>([]);
+  const setCart = useCallback<React.Dispatch<React.SetStateAction<CartItem[]>>>(
+    (nextCart) => {
+      const next =
+        typeof nextCart === "function" ? nextCart(cartRef.current) : nextCart;
+      cartRef.current = next;
+      setCartState(next);
+    },
+    []
+  );
 
   // Restore the saved cart once when the app starts.
   useEffect(() => {
@@ -52,6 +70,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               ...item,
               price: Number(item.price) || 0,
               quantity: Number(item.quantity) || 0,
+              stock:
+                Number.isInteger(item.stock) && item.stock >= 0
+                  ? item.stock
+                  : undefined,
               image: typeof item.image === "string" ? item.image : undefined,
             }))
             .filter((item) => item.quantity > 0);
@@ -78,27 +100,44 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [cart, loaded]);
 
   const addToCart = (product: CartItem) => {
-    const amount = product.quantity > 0 ? product.quantity : 1;
+    const amount =
+      Number.isSafeInteger(product.quantity) && product.quantity > 0
+        ? product.quantity
+        : 1;
+    const stockLimit =
+      Number.isSafeInteger(product.stock) && Number(product.stock) >= 0
+        ? Number(product.stock)
+        : undefined;
+    const currentCart = cartRef.current;
+    const currentQuantity = currentCart
+      .filter((item) => item.id === product.id)
+      .reduce((sum, item) => sum + item.quantity, 0);
 
-    setCart((currentCart) => {
-      const existing = currentCart.find((item) =>
+    if (stockLimit !== undefined && currentQuantity + amount > stockLimit) {
+      return false;
+    }
+
+    setCart((current) => {
+      const existing = current.find((item) =>
         isSameCartItem(item, product.id, product.size)
       );
 
       if (existing) {
-        return currentCart.map((item) =>
+        return current.map((item) =>
           isSameCartItem(item, product.id, product.size)
             ? {
                 ...item,
                 quantity: item.quantity + amount,
+                stock: stockLimit ?? item.stock,
                 image: product.image ?? item.image,
               }
             : item
         );
       }
 
-      return [...currentCart, { ...product, quantity: amount }];
+      return [...current, { ...product, quantity: amount, stock: stockLimit }];
     });
+    return true;
   };
 
   const removeFromCart = (id: number, size?: string) => {
@@ -107,14 +146,40 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const increaseQuantity = (id: number, size?: string) => {
+  const increaseQuantity = (
+    id: number,
+    size?: string,
+    stockLimit?: number
+  ) => {
+    const current = cartRef.current;
+    const target = current.find((item) => isSameCartItem(item, id, size));
+    const currentQuantity = current
+      .filter((item) => item.id === id)
+      .reduce((sum, item) => sum + item.quantity, 0);
+    const availableStock =
+      stockLimit ??
+      current.find((item) => item.id === id && item.stock !== undefined)
+        ?.stock;
+
+    if (
+      !target ||
+      (availableStock !== undefined && currentQuantity >= availableStock)
+    ) {
+      return false;
+    }
+
     setCart((currentCart) =>
       currentCart.map((item) =>
         isSameCartItem(item, id, size)
-          ? { ...item, quantity: item.quantity + 1 }
+          ? {
+              ...item,
+              quantity: item.quantity + 1,
+              stock: stockLimit ?? item.stock,
+            }
           : item
       )
     );
+    return true;
   };
 
   const decreaseQuantity = (id: number, size?: string) => {
@@ -133,11 +198,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     <CartContext.Provider
       value={{
         cart,
+        buyNowSelection,
         addToCart,
         removeFromCart,
         increaseQuantity,
         decreaseQuantity,
         setCart,
+        setBuyNowSelection,
       }}
     >
       {children}

@@ -116,12 +116,23 @@ export default function AdminOrders() {
                 className="rounded border border-gray-300 px-3 py-2 text-black disabled:bg-gray-100"
               >
                 {STATUSES.map((status) => (
-                  <option key={status} value={status}>
+                  <option
+                    key={status}
+                    value={status}
+                    disabled={
+                      status === "Cancelled" && order.status !== "Processing"
+                    }
+                  >
                     {status}
                   </option>
                 ))}
               </select>
             </div>
+            {order.status !== "Processing" && order.status !== "Cancelled" && (
+              <p className="mt-2 text-xs text-gray-600">
+                Cancellation is only available while an order is Processing.
+              </p>
+            )}
 
             <div className="mt-3 text-sm text-black">
               <p>

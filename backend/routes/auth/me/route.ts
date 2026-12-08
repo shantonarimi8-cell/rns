@@ -1,4 +1,4 @@
-﻿import { cookies, NextResponse } from "../../../lib/next-compat";
+import { cookies, NextResponse } from "../../../lib/next-compat";
 import { SESSION_COOKIE, verifySessionToken } from "../../../lib/session";
 import { db } from "../../../src/prisma/db";
 
@@ -10,68 +10,45 @@ function nameFromEmail(email: string): string {
 }
 
 export async function GET() {
-  const cookieStore = await cookies();
-  const raw = cookieStore.get(SESSION_COOKIE)?.value || cookieStore.get("rns_session")?.value;
-
-  if (!raw) {
-    return NextResponse.json({ user: null });
-  }
-
-  const adminEmail = (process.env.ADMIN_EMAIL || "rnsadmin2026@gmail.com")
-    .trim()
-    .toLowerCase();
-
-  const userId = verifySessionToken(raw);
-  if (userId) {
-    try {
-      const users = await db.orm.public.User.all();
-      const matched = users.find((u) => Number(u.id) === Number(userId));
-      if (matched) {
-        const record = matched as Record<string, unknown>;
-        const email = String(record.email || adminEmail).trim().toLowerCase();
-        const role =
-          email === adminEmail || record.role === "admin" ? "admin" : "customer";
-        return NextResponse.json({
-          user: {
-            id: Number(record.id) || userId,
-            name: String(record.name || (role === "admin" ? "Admin" : nameFromEmail(email))),
-            email,
-            role,
-          },
-        });
-      }
-    } catch {
-      // Fallback if ORM query is unavailable
-    }
-
-    return NextResponse.json({
-      user: {
-        id: userId,
-        name: "Admin",
-        email: adminEmail,
-        role: "admin",
-      },
-    });
-  }
-
   try {
-    const parsed = JSON.parse(decodeURIComponent(raw));
-    if (!parsed?.email) {
+    const cookieStore = await cookies();
+    const raw = cookieStore.get(SESSION_COOKIE)?.value;
+
+    if (!raw) {
       return NextResponse.json({ user: null });
     }
-    const email = String(parsed.email).trim().toLowerCase();
-    const role =
-      email === adminEmail || parsed.role === "admin" ? "admin" : "customer";
+
+    const userId = verifySessionToken(raw);
+    if (userId === null) {
+      return NextResponse.json({ user: null });
+    }
+
+    const users = await db.orm.public.User.all();
+    const matched = users.find((user) => user.id === userId);
+
+    if (!matched) {
+      return NextResponse.json({ user: null });
+    }
+
+    const email = String(matched.email || "").trim().toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+    const role = adminEmail && email === adminEmail ? "admin" : "customer";
 
     return NextResponse.json({
       user: {
-        id: Number(parsed.id) || 1,
-        name: String(parsed.name || (role === "admin" ? "Admin" : nameFromEmail(email))),
+        id: matched.id,
+        name: String(
+          matched.name || (role === "admin" ? "Admin" : nameFromEmail(email))
+        ),
         email,
         role,
       },
     });
-  } catch {
-    return NextResponse.json({ user: null });
+  } catch (error) {
+    console.error("Failed to verify session user:", error);
+    return NextResponse.json(
+      { error: "Unable to verify session." },
+      { status: 503 }
+    );
   }
 }

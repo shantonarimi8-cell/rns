@@ -13,6 +13,55 @@ type AdminProduct = {
   category: string;
 };
 
+type EditableProduct = {
+  id: number;
+  name: string;
+  description: string | null;
+  price: number;
+  stock: number;
+  imageUrl: string | null;
+  isActive: boolean;
+  categoryId: number;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isEditableProduct(value: unknown): value is EditableProduct {
+  return (
+    isRecord(value) &&
+    typeof value.id === "number" &&
+    typeof value.name === "string" &&
+    (typeof value.description === "string" || value.description === null) &&
+    typeof value.price === "number" &&
+    Number.isInteger(value.stock) &&
+    (typeof value.imageUrl === "string" || value.imageUrl === null) &&
+    typeof value.isActive === "boolean" &&
+    Number.isInteger(value.categoryId)
+  );
+}
+
+async function readJsonResponse(response: Response): Promise<unknown> {
+  if (!response.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return null;
+  }
+
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function getApiError(data: unknown): string | null {
+  if (isRecord(data) && typeof data.error === "string") {
+    return data.error;
+  }
+
+  return null;
+}
+
 export default function AdminProducts() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,6 +70,9 @@ export default function AdminProducts() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [status, setStatus] = useState("All");
+  const [deactivatingProductId, setDeactivatingProductId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
 
   useEffect(() => {
     async function loadProducts() {
@@ -49,6 +101,83 @@ export default function AdminProducts() {
 
     loadProducts();
   }, []);
+
+  const handleDeactivateProduct = async (product: AdminProduct) => {
+    if (!product.isActive || deactivatingProductId !== null) return;
+
+    const confirmed = window.confirm(
+      `Deactivate "${product.name}"? It will be hidden from the storefront, but existing order and wishlist records will be kept. You can reactivate it from Edit Product.`
+    );
+    if (!confirmed) return;
+
+    setDeactivatingProductId(product.id);
+    setActionError("");
+    setActionSuccess("");
+
+    try {
+      const currentResponse = await fetch(
+        `/api/admin/products/${product.id}`,
+        { cache: "no-store" }
+      );
+      const currentData = await readJsonResponse(currentResponse);
+
+      if (!currentResponse.ok) {
+        throw new Error(
+          getApiError(currentData) ??
+            `Unable to load product (HTTP ${currentResponse.status}).`
+        );
+      }
+
+      if (!isEditableProduct(currentData) || currentData.id !== product.id) {
+        throw new Error("The product response was invalid.");
+      }
+
+      const response = await fetch(`/api/admin/products/${product.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: currentData.name,
+          description: currentData.description ?? "",
+          price: currentData.price,
+          stock: currentData.stock,
+          imageUrl: currentData.imageUrl ?? "",
+          isActive: false,
+          categoryId: currentData.categoryId,
+        }),
+      });
+      const data = await readJsonResponse(response);
+
+      if (!response.ok) {
+        throw new Error(
+          getApiError(data) ?? `Unable to deactivate product (HTTP ${response.status}).`
+        );
+      }
+
+      if (!isRecord(data) || data.id !== product.id) {
+        throw new Error("The server returned an invalid update response.");
+      }
+
+      setProducts((currentProducts) =>
+        currentProducts.map((currentProduct) =>
+          currentProduct.id === product.id
+            ? { ...currentProduct, isActive: false }
+            : currentProduct
+        )
+      );
+      setActionSuccess(
+        `"${product.name}" was deactivated. Its order and wishlist records were not deleted.`
+      );
+    } catch (deactivationError) {
+      console.error("Failed to deactivate admin product:", deactivationError);
+      setActionError(
+        deactivationError instanceof Error
+          ? deactivationError.message
+          : "Unable to deactivate product. Please try again."
+      );
+    } finally {
+      setDeactivatingProductId(null);
+    }
+  };
 
   const categories = useMemo(
     () => ["All", ...Array.from(new Set(products.map((p) => p.category).filter(Boolean)))],
@@ -256,6 +385,23 @@ export default function AdminProducts() {
             </div>
           </div>
 
+          {actionError && (
+            <p
+              role="alert"
+              className="mx-5 mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-6"
+            >
+              {actionError}
+            </p>
+          )}
+          {actionSuccess && (
+            <p
+              role="status"
+              className="mx-5 mt-4 rounded-xl bg-[#EAF0E6] px-4 py-3 text-sm text-[#536B50] sm:mx-6"
+            >
+              {actionSuccess}
+            </p>
+          )}
+
           {error ? (
             <div className="p-10 text-center text-sm text-red-600">
               {error}
@@ -352,10 +498,23 @@ export default function AdminProducts() {
                         <td className="px-6 py-5 text-right">
                           <Link
                             href={`/admin/products/${product.id}`}
-                            className="inline-block rounded-lg border border-[#D8DDCE] px-4 py-2 text-xs font-semibold text-[#536B50] transition hover:bg-[#E8EFE8]"
+                            className="inline-block rounded-lg border border-[#D8DDCE] px-3 py-2 text-xs font-semibold text-[#536B50] transition hover:bg-[#E8EFE8]"
                           >
                             Edit Product
                           </Link>
+                          {product.isActive && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeactivateProduct(product)}
+                              disabled={deactivatingProductId !== null}
+                              title="Hide from the storefront without deleting related records"
+                              className="ml-2 inline-block rounded-lg border border-[#E8C9C4] px-3 py-2 text-xs font-semibold text-[#A45E52] transition hover:bg-[#F4E8E5] disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {deactivatingProductId === product.id
+                                ? "Deactivating..."
+                                : "Deactivate"}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );

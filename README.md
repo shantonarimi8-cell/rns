@@ -22,7 +22,7 @@ npm run dev:frontend
 
 The frontend is available at http://localhost:3000 and the API listens on http://localhost:4000. Next.js proxies `/api/*` requests to Express, so the browser uses same-origin API paths and session cookies.
 
-Set `DATABASE_URL` and `SESSION_SECRET` in the root `.env` file. Set `ADMIN_EMAIL` to enable the configured administrator account. `BACKEND_URL` can override the Express URL for the frontend proxy, and `BACKEND_PORT` can change the Express listen port.
+Set `DATABASE_URL` and `SESSION_SECRET` in the root `.env` file. Admin sign-in requires `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` (a supported bcrypt hash). The configured email does not need to be a Gmail address or verified, but an existing database user must already have that email for the signed admin session to authorize. The frontend proxies API requests to `http://localhost:4000` by default; set `BACKEND_URL` to override it, or set `BACKEND_PORT` to change the local default and Express listen port.
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 ## Build and run
 

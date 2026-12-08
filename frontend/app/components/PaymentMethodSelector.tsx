@@ -164,28 +164,28 @@ export default function PaymentMethodSelector({
   };
 
   return (
-    <section className="rounded-xl border border-[#343A32]/15 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#343A32]/10 px-5 py-4 sm:px-6">
+    <section className="rounded-2xl border border-[#E2DDCF] bg-white shadow-sm shadow-[#52694E]/5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E9E5DA] px-5 py-4 sm:px-6">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#71896C]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52694E]">
             PAYMENT METHOD
           </p>
-          <h2 className="mt-0.5 text-lg font-bold text-[#343A32] sm:text-xl">
+          <h2 className="mt-0.5 font-serif text-xl text-[#343A32] sm:text-2xl">
             How would you like to pay?
           </h2>
         </div>
 
-        <div className="rounded-lg bg-[#F7F4EC] px-3.5 py-2 text-right">
-          <span className="block text-[11px] font-medium text-[#747B6D]">
+        <div className="rounded-xl border border-[#D9DECF] bg-[#F4F1E8] px-3.5 py-2 text-right">
+          <span className="block text-[11px] font-medium text-[#64695F]">
             Total Payable
           </span>
-          <span className="text-base font-bold text-[#343A32]">
+          <span className="text-base font-bold text-[#46563C]">
             {formatBdt(totalAmount)}
           </span>
         </div>
       </div>
 
-      <div className="divide-y divide-[#343A32]/10">
+      <div className="divide-y divide-[#E9E5DA]">
         {PAYMENT_OPTIONS.map((option) => {
           const isSelected = value.method === option.id;
 
@@ -193,21 +193,21 @@ export default function PaymentMethodSelector({
             <div
               key={option.id}
               className={`transition-colors ${
-                isSelected ? "bg-[#F7F4EC]/75" : "bg-white hover:bg-[#F7F4EC]/35"
+                isSelected ? "bg-[#F1F3ED]" : "bg-white hover:bg-[#F7F8F4]"
               }`}
             >
               <button
                 type="button"
                 onClick={() => handleSelectMethod(option.id)}
                 aria-pressed={isSelected}
-                className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left sm:px-6"
+                className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#59694B] sm:px-6"
               >
                 <div className="flex items-start gap-3.5">
                   <span
                     className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${
                       isSelected
-                        ? "border-[#343A32] bg-[#343A32]"
-                        : "border-[#343A32]/35 bg-white"
+                        ? "border-[#52694E] bg-[#52694E]"
+                        : "border-[#7D8477] bg-white"
                     }`}
                   >
                     {isSelected && (
@@ -221,26 +221,26 @@ export default function PaymentMethodSelector({
                       <span className="text-sm font-bold text-[#343A32] sm:text-base">
                         {option.title}
                       </span>
-                      <span className="rounded bg-[#E0E9DF] px-2 py-0.5 text-[11px] font-medium text-[#343A32]">
+                      <span className="rounded-md bg-[#E2E8DC] px-2 py-0.5 text-[11px] font-semibold text-[#46563C]">
                         {option.badge}
                       </span>
                     </div>
 
-                    <p className="mt-1.5 text-xs leading-5 text-[#747B6D] sm:text-[13px]">
+                    <p className="mt-1.5 text-xs leading-5 text-[#5E6759] sm:text-[13px]">
                       {option.subtitle}
                     </p>
                   </div>
                 </div>
 
-                <span className="shrink-0 text-xs font-semibold text-[#343A32] sm:text-sm">
+                <span className="shrink-0 text-xs font-semibold text-[#46563C] sm:text-sm">
                   {formatBdt(totalAmount)}
                 </span>
               </button>
 
               {isSelected && (
-                <div className="border-t border-dashed border-[#343A32]/15 bg-[#F7F4EC] px-5 py-4 sm:px-6 sm:pl-14">
+                <div className="border-t border-dashed border-[#D9DECF] bg-[#F7F8F4] px-5 py-4 sm:px-6 sm:pl-14">
                   {option.id === "cod" && (
-                    <div className="rounded-lg border border-[#343A32]/15 bg-white p-4 text-xs leading-6 text-[#343A32] sm:text-sm">
+                    <div className="rounded-xl border border-[#D9DECF] bg-white p-4 text-xs leading-6 text-[#343A32] sm:text-sm">
                       <p className="font-semibold text-[#343A32]">
                         No advance payment required. Pay{" "}
                         <strong className="text-[#343A32]">
@@ -253,11 +253,11 @@ export default function PaymentMethodSelector({
 
                   {(option.id === "bkash" || option.id === "nagad") && (
                     <div className="space-y-4">
-                      <div className="rounded-lg border border-[#343A32]/15 bg-white p-3.5 text-xs leading-6 text-[#343A32]">
+                      <div className="rounded-xl border border-[#D9DECF] bg-white p-3.5 text-xs leading-6 text-[#343A32]">
                         <p className="font-bold text-[#343A32]">
                           {option.title} Payment Instructions:
                         </p>
-                        <ol className="mt-1 list-decimal space-y-1 pl-4 text-[#747B6D]">
+                        <ol className="mt-1 list-decimal space-y-1 pl-4 text-[#5E6759]">
                           <li>
                             Send{" "}
                             <strong className="text-[#343A32]">
@@ -285,7 +285,7 @@ export default function PaymentMethodSelector({
 
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1.5 block text-xs font-semibold text-[#343A32]">
+                          <label className="mb-1.5 block text-xs font-semibold text-[#41483D]">
                             Your {option.title} Number
                           </label>
                           <input
@@ -295,12 +295,12 @@ export default function PaymentMethodSelector({
                             onChange={(e) =>
                               updateField("mobileNumber", e.target.value)
                             }
-                            className="w-full rounded-lg border border-[#343A32]/20 bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none focus:border-[#343A32]"
+                            className="w-full rounded-xl border border-[#C9CEBF] bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/20"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1.5 block text-xs font-semibold text-[#343A32]">
+                          <label className="mb-1.5 block text-xs font-semibold text-[#41483D]">
                             Transaction ID (TrxID)
                           </label>
                           <input
@@ -313,7 +313,7 @@ export default function PaymentMethodSelector({
                                 e.target.value.toUpperCase()
                               )
                             }
-                            className="w-full rounded-lg border border-[#343A32]/20 bg-white px-3.5 py-2.5 text-sm uppercase text-[#343A32] outline-none focus:border-[#343A32]"
+                            className="w-full rounded-xl border border-[#C9CEBF] bg-white px-3.5 py-2.5 text-sm uppercase text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/20"
                           />
                         </div>
                       </div>
@@ -323,7 +323,7 @@ export default function PaymentMethodSelector({
                   {option.id === "card" && (
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="sm:col-span-2">
-                        <label className="mb-1.5 block text-xs font-semibold text-[#343A32]">
+                        <label className="mb-1.5 block text-xs font-semibold text-[#41483D]">
                           Cardholder Name
                         </label>
                         <input
@@ -333,12 +333,12 @@ export default function PaymentMethodSelector({
                           onChange={(e) =>
                             updateField("cardHolderName", e.target.value)
                           }
-                          className="w-full rounded-lg border border-[#343A32]/20 bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none focus:border-[#343A32]"
+                          className="w-full rounded-xl border border-[#C9CEBF] bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/20"
                         />
                       </div>
 
                       <div className="sm:col-span-2">
-                        <label className="mb-1.5 block text-xs font-semibold text-[#343A32]">
+                        <label className="mb-1.5 block text-xs font-semibold text-[#41483D]">
                           Card Number
                         </label>
                         <input
@@ -353,12 +353,12 @@ export default function PaymentMethodSelector({
                               formatCardNumber(e.target.value)
                             )
                           }
-                          className="w-full rounded-lg border border-[#343A32]/20 bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none focus:border-[#343A32]"
+                          className="w-full rounded-xl border border-[#C9CEBF] bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/20"
                         />
                       </div>
 
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-[#343A32]">
+                        <label className="mb-1.5 block text-xs font-semibold text-[#41483D]">
                           Expiry Date (MM/YY)
                         </label>
                         <input
@@ -370,12 +370,12 @@ export default function PaymentMethodSelector({
                           onChange={(e) =>
                             updateField("expiry", formatExpiry(e.target.value))
                           }
-                          className="w-full rounded-lg border border-[#343A32]/20 bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none focus:border-[#343A32]"
+                          className="w-full rounded-xl border border-[#C9CEBF] bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/20"
                         />
                       </div>
 
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-[#343A32]">
+                        <label className="mb-1.5 block text-xs font-semibold text-[#41483D]">
                           CVV
                         </label>
                         <input
@@ -390,7 +390,7 @@ export default function PaymentMethodSelector({
                               e.target.value.replace(/\D/g, "").slice(0, 4)
                             )
                           }
-                          className="w-full rounded-lg border border-[#343A32]/20 bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none focus:border-[#343A32]"
+                          className="w-full rounded-xl border border-[#C9CEBF] bg-white px-3.5 py-2.5 text-sm text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/20"
                         />
                       </div>
                     </div>

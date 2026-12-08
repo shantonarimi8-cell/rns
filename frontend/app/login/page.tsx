@@ -73,14 +73,14 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-[85vh] bg-[#F7F4EC] px-4 py-12 sm:py-16">
-      <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[#E9E4D8] bg-white shadow-lg shadow-[#71896C]/10">
+    <main className="min-h-[85vh] bg-[#F4F1E8] px-4 py-12 sm:py-16">
+      <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[#E2DDCF] bg-white shadow-xl shadow-[#52694E]/10">
         <div className="grid md:grid-cols-2">
           {/* Left branding section */}
-          <section className="relative flex min-h-[280px] flex-col justify-between overflow-hidden bg-[#E0E9DF] p-8 sm:p-12 md:min-h-[620px]">
-            <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full border border-[#C6A56B]/40" />
-            <div className="absolute -bottom-24 -left-16 h-72 w-72 rounded-full border border-[#C6A56B]/40" />
-            <div className="absolute right-12 top-28 h-36 w-36 rounded-full border border-[#C6A56B]/30" />
+          <section className="relative flex min-h-[280px] flex-col justify-between overflow-hidden bg-[#D8E0D1] p-8 sm:p-12 md:min-h-[620px]">
+            <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full border border-[#A18450]/35" />
+            <div className="absolute -bottom-24 -left-16 h-72 w-72 rounded-full border border-[#A18450]/35" />
+            <div className="absolute right-12 top-28 h-36 w-36 rounded-full border border-[#A18450]/30" />
 
             <div className="relative z-10">
               <Link
@@ -89,13 +89,13 @@ export default function LoginPage() {
               >
                 RNS
               </Link>
-              <p className="mt-2 text-[10px] font-medium tracking-[0.35em] text-[#8D7954]">
+              <p className="mt-2 text-[10px] font-medium tracking-[0.35em] text-[#665638]">
                 FASHION & LIFESTYLE
               </p>
             </div>
 
             <div className="relative z-10 my-10">
-              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.25em] text-[#A18450]">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[0.25em] text-[#745E36]">
                 Welcome back
               </p>
               <h2 className="font-serif text-4xl leading-tight text-[#343A32] sm:text-5xl">
@@ -105,13 +105,13 @@ export default function LoginPage() {
                 <br />
                 Your RNS.
               </h2>
-              <p className="mt-6 max-w-xs text-sm leading-7 text-[#687365]">
+              <p className="mt-6 max-w-xs text-sm leading-7 text-[#4F594B]">
                 Discover beautiful collections and make every moment a little more
                 stylish.
               </p>
             </div>
 
-            <p className="relative z-10 text-[10px] tracking-[0.3em] text-[#8D7954]">
+            <p className="relative z-10 text-[10px] tracking-[0.3em] text-[#665638]">
               ELEGANCE IN EVERY DETAIL
             </p>
           </section>
@@ -120,11 +120,11 @@ export default function LoginPage() {
           <section className="flex items-center justify-center px-6 py-12 sm:px-12 md:py-16">
             <div className="w-full max-w-sm">
               <div className="mb-9">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-[#A18450]">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-[#745E36]">
                   RNS ACCOUNT
                 </p>
                 <h1 className="font-serif text-4xl text-[#343A32]">Sign in</h1>
-                <p className="mt-3 text-sm leading-6 text-[#888C82]">
+                <p className="mt-3 text-sm leading-6 text-[#64695F]">
                   Welcome back! Please enter your details.
                 </p>
               </div>
@@ -145,7 +145,7 @@ export default function LoginPage() {
                     placeholder="you@example.com"
                     autoComplete="email"
                     required
-                    className="w-full rounded-xl border border-[#E5E0D5] bg-[#FCFBF8] px-4 py-3.5 text-sm text-[#343A32] outline-none transition placeholder:text-[#B0B0A8] focus:border-[#91A68C] focus:ring-2 focus:ring-[#91A68C]/20"
+                    className="w-full rounded-xl border border-[#D1CCBF] bg-[#FCFBF8] px-4 py-3.5 text-sm text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/25"
                   />
                 </div>
 
@@ -165,12 +165,12 @@ export default function LoginPage() {
                       placeholder="Enter your password"
                       autoComplete="current-password"
                       required
-                      className="w-full rounded-xl border border-[#E5E0D5] bg-[#FCFBF8] px-4 py-3.5 pr-20 text-sm text-[#343A32] outline-none transition placeholder:text-[#B0B0A8] focus:border-[#91A68C] focus:ring-2 focus:ring-[#91A68C]/20"
+                      className="w-full rounded-xl border border-[#D1CCBF] bg-[#FCFBF8] px-4 py-3.5 pr-20 text-sm text-[#343A32] outline-none transition placeholder:text-[#73796D] focus:border-[#59694B] focus:ring-2 focus:ring-[#59694B]/25"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#71896C] hover:text-[#52694E]"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#52694E] hover:text-[#3F5038] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#52694E] focus-visible:ring-offset-2"
                     >
                       {showPassword ? "Hide" : "Show"}
                     </button>
@@ -179,7 +179,7 @@ export default function LoginPage() {
                   <div className="mt-2 text-right">
                     <Link
                       href="/forgot-password"
-                      className="text-xs font-medium text-[#71896C] transition hover:text-[#52694E] hover:underline"
+                      className="text-xs font-semibold text-[#52694E] transition hover:text-[#3F5038] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#52694E]"
                     >
                       Forgot password?
                     </Link>
@@ -198,27 +198,27 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-xl bg-[#91A68C] py-4 text-sm font-semibold tracking-wide text-white transition duration-300 hover:bg-[#71896C] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="w-full rounded-xl bg-[#59694B] py-4 text-sm font-semibold tracking-wide text-white shadow-sm transition duration-200 hover:bg-[#46563C] focus:outline-none focus:ring-2 focus:ring-[#59694B] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loading ? "Signing in..." : "SIGN IN"}
                 </button>
               </form>
 
               <div className="my-7 flex items-center gap-4">
-                <div className="h-px flex-1 bg-[#EAE5DA]" />
-                <span className="text-xs text-[#A5A49B]">NEW TO RNS?</span>
-                <div className="h-px flex-1 bg-[#EAE5DA]" />
+                <div className="h-px flex-1 bg-[#E2DDCF]" />
+                <span className="text-xs text-[#77796F]">NEW TO RNS?</span>
+                <div className="h-px flex-1 bg-[#E2DDCF]" />
               </div>
 
               <Link
                 href="/register"
-                className="block w-full rounded-xl border border-[#C6A56B] py-3.5 text-center text-sm font-semibold text-[#74613F] transition hover:bg-[#F7F4EC]"
+                className="block w-full rounded-xl border border-[#A18450] py-3.5 text-center text-sm font-semibold text-[#665638] transition hover:bg-[#F4F1E8] focus:outline-none focus:ring-2 focus:ring-[#A18450] focus:ring-offset-2"
               >
                 Create an account
               </Link>
 
-              <p className="mt-8 text-center text-xs text-[#999B92]">
-                <Link href="/" className="transition hover:text-[#71896C]">
+              <p className="mt-8 text-center text-xs text-[#73766D]">
+                <Link href="/" className="transition hover:text-[#52694E]">
                   ← Back to RNS store
                 </Link>
               </p>

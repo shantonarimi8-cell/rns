@@ -1,9 +1,15 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCart } from "../cart-context";
+import {
+  formatProductSize,
+  getDefaultProductSize,
+  getProductSizeOptions,
+  KIDS_AGE_SIZES,
+} from "../product-sizing";
 
 type Product = {
   id: number;
@@ -19,9 +25,6 @@ type Product = {
     name?: string;
   };
 };
-
-const ADULT_SIZES = ["M", "L", "XL", "XXL"] as const;
-const KIDS_AGE_SIZES = ["2-3", "4-5", "5-6", "7-8", "9-10"] as const;
 
 const categoryNames: Record<string, string> = {
   men: "Men",
@@ -176,37 +179,6 @@ function getProductImage(name: string, customImageUrl: string | null) {
   return "https://i.pinimg.com/736x/38/8b/a8/388ba8cdd136eb04057fe5c4af9ef1a1.jpg";
 }
 
-function getSizeOptions(
-  product: Product,
-  activeCategory: string | null
-): readonly string[] | null {
-  const lower = product.name.toLowerCase();
-  const catSlug = (product.category?.slug || activeCategory || "").toLowerCase();
-
-  const nonSizedCategories = ["bracelets", "watches", "perfume", "bags"];
-  if (nonSizedCategories.includes(catSlug)) return null;
-
-  const nonSizedKeywords = [
-    "perfume",
-    "oud",
-    "watch",
-    "bracelet",
-    "bag",
-    "backpack",
-    "handbag",
-    "saree",
-    "hijab",
-  ];
-  if (nonSizedKeywords.some((kw) => lower.includes(kw))) return null;
-
-  const kidsKeywords = ["kids", "toddler", "baby", "junior", "boy", "girl"];
-  if (catSlug === "kids" || kidsKeywords.some((kw) => lower.includes(kw))) {
-    return KIDS_AGE_SIZES;
-  }
-
-  return ADULT_SIZES;
-}
-
 function ProductsContent() {
   const { addToCart } = useCart();
   const searchParams = useSearchParams();
@@ -216,8 +188,11 @@ function ProductsContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cartError, setCartError] = useState("");
   const [selectedSizes, setSelectedSizes] = useState<Record<number, string>>({});
   const [addedKey, setAddedKey] = useState<string | null>(null);
+  const [addingKeys, setAddingKeys] = useState<Record<string, boolean>>({});
+  const addGuardRef = useRef(new Set<string>());
 
   useEffect(() => {
     async function loadProducts() {
@@ -258,24 +233,50 @@ function ProductsContent() {
   };
 
   const handleAddToCart = (product: Product) => {
-    const sizeOptions = getSizeOptions(product, category);
-    const isKids = sizeOptions === KIDS_AGE_SIZES;
-    const defaultSize = sizeOptions ? (isKids ? "4-5" : "L") : undefined;
+    const sizeOptions = getProductSizeOptions(product, category);
+    const defaultSize = getDefaultProductSize(sizeOptions);
     const rawSize = sizeOptions
       ? selectedSizes[product.id] || defaultSize
       : undefined;
-    const formattedSize = rawSize ? (isKids ? `Age ${rawSize}` : rawSize) : undefined;
+    const formattedSize = formatProductSize(rawSize, sizeOptions);
+    const feedbackKey = `${product.id}-${formattedSize || "default"}`;
 
-    addToCart({
+    if (addGuardRef.current.has(feedbackKey)) return;
+    addGuardRef.current.add(feedbackKey);
+    setAddingKeys((current) => ({ ...current, [feedbackKey]: true }));
+
+    const added = addToCart({
       id: product.id,
       name: product.name,
       price: product.price,
       quantity: 1,
+      stock: product.stock,
       ...(formattedSize ? { size: formattedSize } : {}),
     });
 
-    const feedbackKey = `${product.id}-${formattedSize || "default"}`;
+    if (!added) {
+      addGuardRef.current.delete(feedbackKey);
+      setAddingKeys((current) => {
+        const next = { ...current };
+        delete next[feedbackKey];
+        return next;
+      });
+      setCartError(
+        `Only ${product.stock} of ${product.name} are available. Reduce the quantity in your cart before adding more.`
+      );
+      return;
+    }
+
+    setCartError("");
     setAddedKey(feedbackKey);
+    setTimeout(() => {
+      addGuardRef.current.delete(feedbackKey);
+      setAddingKeys((current) => {
+        const next = { ...current };
+        delete next[feedbackKey];
+        return next;
+      });
+    }, 500);
     setTimeout(() => {
       setAddedKey((curr) => (curr === feedbackKey ? null : curr));
     }, 1500);
@@ -368,6 +369,15 @@ function ProductsContent() {
         </div>
       )}
 
+      {cartError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900"
+        >
+          {cartError}
+        </div>
+      )}
+
       {!loading && !error && products.length === 0 && (
         <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-8 text-center">
           <p className="text-sm text-neutral-600 sm:text-base">
@@ -387,13 +397,15 @@ function ProductsContent() {
       {!loading && !error && products.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 lg:gap-6">
           {products.map((product) => {
-            const sizeOptions = getSizeOptions(product, category);
+            const sizeOptions = getProductSizeOptions(product, category);
             const isKids = sizeOptions === KIDS_AGE_SIZES;
             const activeSize =
-              selectedSizes[product.id] || (isKids ? "4-5" : "L");
-            const displaySizeLabel = isKids ? `Age ${activeSize}` : activeSize;
+              selectedSizes[product.id] || getDefaultProductSize(sizeOptions);
+            const displaySizeLabel =
+              formatProductSize(activeSize, sizeOptions) || "";
             const isAdded =
               addedKey === `${product.id}-${sizeOptions ? displaySizeLabel : "default"}`;
+            const feedbackKey = `${product.id}-${sizeOptions ? displaySizeLabel : "default"}`;
 
             return (
               <div
@@ -485,7 +497,7 @@ function ProductsContent() {
                   <button
                     type="button"
                     onClick={() => handleAddToCart(product)}
-                    disabled={product.stock <= 0}
+                    disabled={product.stock <= 0 || Boolean(addingKeys[feedbackKey])}
                     className={`w-full rounded-lg py-2 text-xs font-semibold transition sm:py-2.5 sm:text-sm ${
                       product.stock <= 0
                         ? "cursor-not-allowed bg-neutral-200 text-neutral-500"

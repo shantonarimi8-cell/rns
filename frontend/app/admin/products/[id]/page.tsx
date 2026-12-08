@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useCart } from "../../../cart-context";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
-type Product = {
+type AdminProduct = {
   id: number;
   name: string;
   description: string | null;
@@ -16,170 +15,303 @@ type Product = {
   categoryId: number;
 };
 
-export default function ProductDetails() {
-  const params = useParams();
-  const router = useRouter();
-  const { addToCart } = useCart();
+type Category = {
+  id: number;
+  name: string;
+};
 
-  const productId = params.id;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 
-  const [product, setProduct] = useState<Product | null>(null);
-  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
+function isCategory(value: unknown): value is Category {
+  return (
+    isRecord(value) &&
+    Number.isInteger(value.id) &&
+    typeof value.name === "string"
+  );
+}
 
-  const [quantity, setQuantity] = useState(1);
+function isAdminProduct(value: unknown): value is AdminProduct {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === "number" &&
+    typeof value.name === "string" &&
+    (typeof value.description === "string" || value.description === null) &&
+    typeof value.price === "number" &&
+    Number.isInteger(value.stock) &&
+    Number(value.stock) >= 0 &&
+    (typeof value.imageUrl === "string" || value.imageUrl === null) &&
+    typeof value.isActive === "boolean" &&
+    Number.isInteger(value.categoryId)
+  );
+}
+
+async function readJsonResponse(response: Response): Promise<unknown> {
+  if (!response.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return null;
+  }
+
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function getApiError(data: unknown): string | null {
+  if (isRecord(data) && typeof data.error === "string") {
+    return data.error;
+  }
+
+  return null;
+}
+
+export default function AdminProductEditPage() {
+  const { id } = useParams<{ id: string }>();
+
+  const [product, setProduct] = useState<AdminProduct | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [isActive, setIsActive] = useState(true);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryId, setCategoryId] = useState("");
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [showDescription, setShowDescription] = useState(false);
-  const [isWishlisted, setIsWishlisted] = useState(false);
-  const [addedToCart, setAddedToCart] = useState(false);
+  const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    async function loadProduct() {
-      try {
-        setLoading(true);
-        setError("");
-        setQuantity(1);
+    let cancelled = false;
 
-        const response = await fetch(`/api/products/${productId}`);
+    async function loadProduct() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch(`/api/admin/products/${id}`, {
+          cache: "no-store",
+        });
+        const data = await readJsonResponse(response);
 
         if (!response.ok) {
-          throw new Error("Product not found");
-        }
-
-        const data: Product = await response.json();
-
-        setProduct(data);
-
-        const relatedResponse = await fetch("/api/products");
-
-        if (relatedResponse.ok) {
-          const allProducts: Product[] = await relatedResponse.json();
-          const others = allProducts.filter((item) => item.id !== data.id);
-
-          // Same category first, then other products to fill up to 3.
-          const sameCategory = others.filter(
-            (item) => item.categoryId === data.categoryId
+          throw new Error(
+            getApiError(data) ??
+              (response.status === 403
+                ? "You are not authorized to edit products."
+                : `Unable to load product (HTTP ${response.status}).`)
           );
-          const rest = others.filter(
-            (item) => item.categoryId !== data.categoryId
+        }
+
+        if (!isAdminProduct(data)) {
+          throw new Error("The product response was invalid.");
+        }
+
+        if (!cancelled) {
+          setProduct(data);
+          setName(data.name);
+          setDescription(data.description ?? "");
+          setPrice(String(data.price));
+          setStock(String(data.stock));
+          setImageUrl(data.imageUrl ?? "");
+          setIsActive(data.isActive);
+          setCategoryId(String(data.categoryId));
+        }
+      } catch (loadError) {
+        console.error("Failed to load admin product:", loadError);
+        if (!cancelled) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load product. Please try again."
           );
-
-          setRelatedProducts([...sameCategory, ...rest].slice(0, 3));
         }
-
-        // Check whether this product is already in the user's wishlist.
-        const wishlistResponse = await fetch("/api/wishlist");
-
-        if (wishlistResponse.ok) {
-          const wishlist: { id: number }[] = await wishlistResponse.json();
-          setIsWishlisted(wishlist.some((item) => item.id === data.id));
-        } else {
-          setIsWishlisted(false);
-        }
-      } catch (error) {
-        console.error(error);
-        setError("Unable to load this product.");
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
     loadProduct();
-  }, [productId]);
 
-  const increaseQuantity = () => {
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCategories() {
+      setCategoriesLoading(true);
+      setCategoriesError("");
+
+      try {
+        const response = await fetch("/api/categories", {
+          cache: "no-store",
+        });
+        const data = await readJsonResponse(response);
+
+        if (!response.ok) {
+          throw new Error(
+            getApiError(data) ??
+              `Unable to load categories (HTTP ${response.status}).`
+          );
+        }
+
+        if (!Array.isArray(data) || !data.every(isCategory)) {
+          throw new Error("The category response was invalid.");
+        }
+
+        if (!cancelled) {
+          setCategories(data);
+          if (data.length === 0) {
+            setCategoriesError(
+              "No categories are available. The product's current category will be retained."
+            );
+          }
+        }
+      } catch (loadError) {
+        console.error("Failed to load product categories:", loadError);
+        if (!cancelled) {
+          setCategories([]);
+          setCategoriesError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load categories. The current category will be retained."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setCategoriesLoading(false);
+        }
+      }
+    }
+
+    loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
     if (!product) return;
 
-    if (quantity < product.stock) {
-      setQuantity((current) => current + 1);
+    const numericPrice = Number(price);
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      setError("Price must be greater than 0.");
+      return;
     }
-  };
 
-  const decreaseQuantity = () => {
-    if (quantity > 1) {
-      setQuantity((current) => current - 1);
+    if (stock.trim() === "") {
+      setError("Stock is required. Enter 0 or a positive whole number.");
+      return;
     }
-  };
 
-  const handleAddToCart = () => {
-    if (!product || product.stock <= 0) return;
+    const numericStock = Number(stock);
+    if (!Number.isInteger(numericStock) || numericStock < 0) {
+      setError("Stock must be 0 or a positive whole number.");
+      return;
+    }
 
-    addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      quantity,
-    });
+    if (!categoryId || !Number.isInteger(Number(categoryId))) {
+      setError("Please choose a category.");
+      return;
+    }
 
-    setAddedToCart(true);
-
-    setTimeout(() => {
-      setAddedToCart(false);
-    }, 2000);
-  };
-
-  const handleBuyNow = () => {
-    if (!product || product.stock <= 0) return;
-
-    addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      quantity,
-    });
-
-    router.push("/checkout");
-  };
-
-  const handleWishlist = async () => {
-    if (!product) return;
+    const numericCategoryId = Number(categoryId);
+    setSaving(true);
 
     try {
-      const response = await fetch("/api/wishlist", {
-        method: "POST",
+      const response = await fetch(`/api/admin/products/${id}`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: product.id }),
+        body: JSON.stringify({
+          name: name.trim(),
+          description,
+          price: numericPrice,
+          stock: numericStock,
+          imageUrl,
+          isActive,
+          categoryId: numericCategoryId,
+        }),
       });
+      const data = await readJsonResponse(response);
 
-      if (response.status === 401) {
-        router.push("/login");
+      if (!response.ok) {
+        setError(
+          getApiError(data) ??
+            (response.status === 403
+              ? "You are not authorized to update products."
+              : `Unable to update product (HTTP ${response.status}).`)
+        );
         return;
       }
 
-      if (response.ok) {
-        const data = await response.json();
-        setIsWishlisted(data.wishlisted);
+      if (!isRecord(data) || data.id !== product.id) {
+        setError("The server returned an invalid update response.");
+        return;
       }
-    } catch (error) {
-      console.error("Failed to update wishlist:", error);
+
+      setProduct({
+        ...product,
+        name: name.trim(),
+        description: description || null,
+        price: numericPrice,
+        stock: numericStock,
+        imageUrl: imageUrl || null,
+        isActive,
+        categoryId: numericCategoryId,
+      });
+      setSuccess("Product updated successfully.");
+    } catch (saveError) {
+      console.error("Failed to update admin product:", saveError);
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
+  const inputClass =
+    "w-full rounded-xl border border-[#E5E0D5] bg-[#FCFBF8] px-4 py-3 text-sm text-[#343A32] outline-none focus:border-[#91A68C]";
+
   if (loading) {
     return (
-      <main className="min-h-screen p-6 md:p-10">
-        <div className="max-w-7xl mx-auto">
-          <p className="text-gray-600">Loading product...</p>
-        </div>
+      <main className="min-h-screen bg-[#F7F4EC] p-8">
+        <p className="mx-auto max-w-3xl text-sm text-[#687365]">
+          Loading product...
+        </p>
       </main>
     );
   }
 
-  if (error || !product) {
+  if (!product) {
     return (
-      <main className="min-h-screen p-6 md:p-10">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-3xl font-bold text-black">Product not found</h1>
-
-          <p className="text-gray-600 mt-3">
-            The product you are looking for does not exist.
+      <main className="min-h-screen bg-[#F7F4EC] p-6">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-[#E5E0D5] bg-white p-8">
+          <h1 className="font-serif text-3xl text-[#343A32]">
+            Unable to edit product
+          </h1>
+          <p role="alert" className="mt-3 text-sm text-red-600">
+            {error || "Product could not be loaded."}
           </p>
-
           <Link
-            href="/products"
-            className="inline-block mt-6 bg-black text-white px-6 py-3 rounded-lg"
+            href="/admin/products"
+            className="mt-6 inline-block text-sm font-semibold text-[#536B50] underline"
           >
-            Back to Products
+            Back to products
           </Link>
         </div>
       </main>
@@ -187,213 +319,203 @@ export default function ProductDetails() {
   }
 
   return (
-    <main className="min-h-screen bg-white">
-      {/* Product Details */}
-      <section className="max-w-7xl mx-auto px-5 py-8 md:px-8 md:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16">
-          {/* Product Image */}
+    <main className="min-h-screen bg-[#F7F4EC] px-4 py-8 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-3xl">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <div>
-            <div className="relative aspect-square bg-gray-100 rounded-2xl overflow-hidden">
-              {product.imageUrl ? (
-                <img
-                  src={product.imageUrl}
-                  alt={product.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <span className="text-gray-400 text-lg">Product Image</span>
-                </div>
-              )}
-
-              <button
-                onClick={handleWishlist}
-                className="absolute top-4 right-4 w-11 h-11 bg-white rounded-full shadow-md flex items-center justify-center text-2xl text-black"
-                aria-label="Add to wishlist"
-              >
-                {isWishlisted ? "♥" : "♡"}
-              </button>
-            </div>
-          </div>
-
-          {/* Product Information */}
-          <div className="flex flex-col">
-            <p className="text-sm text-gray-500 uppercase tracking-wide">
-              RNS Collection
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-[#A18450]">
+              RNS ADMINISTRATION
             </p>
-
-            <h1 className="text-3xl md:text-4xl font-bold text-black mt-3">
-              {product.name}
+            <h1 className="font-serif text-4xl text-[#343A32]">
+              Edit Product
             </h1>
-
-            <p className="text-2xl md:text-3xl font-bold text-black mt-5">
-              ৳{product.price}
+            <p className="mt-2 text-sm text-[#85877E]">
+              Product #{product.id} · Category #{product.categoryId}
             </p>
+          </div>
+          <Link
+            href="/admin/products"
+            className="shrink-0 rounded-xl border border-[#D8DDCE] bg-white px-4 py-3 text-sm font-semibold text-[#53644F] transition hover:bg-[#E8EFE8]"
+          >
+            Back
+          </Link>
+        </div>
 
-            {product.stock > 0 ? (
-              <p className="text-green-600 font-medium mt-3">In Stock</p>
-            ) : (
-              <p className="text-red-600 font-medium mt-3">Out of Stock</p>
-            )}
-
-            {/* Quantity */}
-            <div className="mt-8">
-              <p className="font-semibold mb-3 text-black">Quantity</p>
-
-              <div className="flex items-center w-fit border rounded-lg overflow-hidden">
-                <button
-                  onClick={decreaseQuantity}
-                  disabled={quantity <= 1}
-                  className="w-11 h-11 text-xl text-black disabled:text-gray-300"
-                >
-                  −
-                </button>
-
-                <span className="w-12 text-center font-semibold text-black">
-                  {quantity}
-                </span>
-
-                <button
-                  onClick={increaseQuantity}
-                  disabled={quantity >= product.stock || product.stock <= 0}
-                  className="w-11 h-11 text-xl text-black disabled:text-gray-300"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3 mt-8">
-              <button
-                onClick={handleAddToCart}
-                disabled={product.stock <= 0}
-                className="flex-1 bg-black text-white py-3.5 rounded-lg font-semibold hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                {addedToCart ? "Added to Cart ✓" : "Add to Cart"}
-              </button>
-
-              <button
-                onClick={handleBuyNow}
-                disabled={product.stock <= 0}
-                className="flex-1 bg-black text-white py-3.5 rounded-lg font-semibold hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed"
-              >
-                Buy Now
-              </button>
-            </div>
-
-            {/* Wishlist */}
-            <button
-              onClick={handleWishlist}
-              className="mt-4 w-full border border-gray-300 py-3 rounded-lg font-medium text-black"
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5 rounded-2xl border border-[#EAE5DA] bg-white p-5 shadow-sm sm:p-8"
+        >
+          <div>
+            <label
+              htmlFor="product-name"
+              className="mb-2 block text-sm font-medium text-[#454B42]"
             >
-              {isWishlisted ? "♥ Added to Wishlist" : "♡ Add to Wishlist"}
-            </button>
+              Product name
+            </label>
+            <input
+              id="product-name"
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className={inputClass}
+              required
+            />
+          </div>
 
-            {/* Description Accordion */}
-            <div className="border-t border-b mt-10">
-              <button
-                onClick={() => setShowDescription((current) => !current)}
-                className="w-full flex justify-between items-center py-5 text-left text-black"
+          <div>
+            <label
+              htmlFor="product-category"
+              className="mb-2 block text-sm font-medium text-[#454B42]"
+            >
+              Category
+            </label>
+            {categoriesLoading && (
+              <p role="status" className="mb-2 text-xs text-[#85877E]">
+                Loading categories...
+              </p>
+            )}
+            <select
+              id="product-category"
+              value={categoryId}
+              onChange={(event) => setCategoryId(event.target.value)}
+              className={inputClass}
+              disabled={categoriesLoading || categories.length === 0}
+              required
+            >
+              <option value="">Select a category</option>
+              {categoryId &&
+                !categories.some(
+                  (category) => String(category.id) === categoryId
+                ) && (
+                  <option value={categoryId}>
+                    Current category #{categoryId}
+                  </option>
+                )}
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+            {categoriesError && (
+              <p role="alert" className="mt-2 text-xs text-red-600">
+                {categoriesError}
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="product-price"
+                className="mb-2 block text-sm font-medium text-[#454B42]"
               >
-                <span className="font-semibold">
-                  Product description (click to read)
-                </span>
-
-                <span className="text-xl">{showDescription ? "⌃" : "》"}</span>
-              </button>
-
-              {showDescription && (
-                <div className="pb-5 text-gray-600 leading-7">
-                  {product.description || "No product description available."}
-                </div>
-              )}
+                Price (৳)
+              </label>
+              <input
+                id="product-price"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+                className={inputClass}
+                required
+              />
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* You May Also Like */}
-      {relatedProducts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-5 py-10 md:px-8">
-          <h2 className="text-2xl md:text-3xl font-bold text-black">
-            You may also like
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-            {relatedProducts.map((item) => (
-              <Link
-                key={item.id}
-                href={`/products/${item.id}`}
-                className="border rounded-xl overflow-hidden hover:shadow-md transition"
+            <div>
+              <label
+                htmlFor="product-stock"
+                className="mb-2 block text-sm font-medium text-[#454B42]"
               >
-                <div className="h-64 bg-gray-100 flex items-center justify-center">
-                  {item.imageUrl ? (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-gray-400">Product Image</span>
-                  )}
-                </div>
-
-                <div className="p-5">
-                  <h3 className="font-semibold text-lg text-black">
-                    {item.name}
-                  </h3>
-
-                  <p className="font-bold mt-2 text-black">৳{item.price}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Why Buy From RNS */}
-      <section className="bg-gray-50 border-t mt-8">
-        <div className="max-w-7xl mx-auto px-5 py-12 md:px-8">
-          <h2 className="text-2xl md:text-3xl font-bold text-center text-black">
-            Why buy from RNS?
-          </h2>
-
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-5 md:gap-8 mt-8">
-            <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3 text-black">✓</div>
-              <h3 className="font-semibold text-black">
-                100% Authentic products
-              </h3>
-            </div>
-
-            <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3 text-black">★</div>
-              <h3 className="font-semibold text-black">Trusted By Customers</h3>
-            </div>
-
-            <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3 text-black">✓</div>
-              <h3 className="font-semibold text-black">Original Products</h3>
-            </div>
-
-            <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3 text-black">▶</div>
-              <h3 className="font-semibold text-black">Live products Videos</h3>
-            </div>
-
-            <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3 text-black">☎</div>
-              <h3 className="font-semibold text-black">Customer Support</h3>
-            </div>
-
-            <div className="bg-white border rounded-xl p-5 text-center">
-              <div className="text-2xl mb-3 text-black">৳</div>
-              <h3 className="font-semibold text-black">Cash On Delivery</h3>
+                Stock
+              </label>
+              <input
+                id="product-stock"
+                type="number"
+                min="0"
+                step="1"
+                value={stock}
+                onChange={(event) => setStock(event.target.value)}
+                className={inputClass}
+                required
+              />
+              <p className="mt-1 text-xs text-[#85877E]">
+                Enter 0 or a positive whole number.
+              </p>
             </div>
           </div>
-        </div>
-      </section>
+
+          <div>
+            <label
+              htmlFor="product-image"
+              className="mb-2 block text-sm font-medium text-[#454B42]"
+            >
+              Image URL (optional)
+            </label>
+            <input
+              id="product-image"
+              type="text"
+              value={imageUrl}
+              onChange={(event) => setImageUrl(event.target.value)}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="product-description"
+              className="mb-2 block text-sm font-medium text-[#454B42]"
+            >
+              Description
+            </label>
+            <textarea
+              id="product-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={5}
+              className={inputClass}
+            />
+          </div>
+
+          <label className="flex items-center gap-3 text-sm font-medium text-[#454B42]">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(event) => setIsActive(event.target.checked)}
+              className="h-4 w-4 accent-[#71896C]"
+            />
+            Product is active
+          </label>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {error}
+            </p>
+          )}
+
+          {success && (
+            <p
+              role="status"
+              className="rounded-xl bg-[#EAF0E6] px-4 py-3 text-sm text-[#536B50]"
+            >
+              {success}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-xl bg-[#91A68C] py-3.5 text-sm font-semibold text-white transition hover:bg-[#71896C] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {saving ? "Saving..." : "Save Changes"}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }
